@@ -1,0 +1,103 @@
+:root {
+  --bg: #f6f4ee;
+  --panel: #ffffff;
+  --ink: #1f2a22;
+  --muted: #5d6b61;
+  --border: #d9d4c7;
+  --accent: #2f5d3a;
+  --accent-soft: #e3ece4;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161a17;
+    --panel: #1f2420;
+    --ink: #e6ebe6;
+    --muted: #9aa79d;
+    --border: #39413b;
+    --accent: #8cc49a;
+    --accent-soft: #263529;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+a { color: var(--accent); }
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh;
+}
+main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.map-wrap { position: absolute; inset: 0; }
+.map-wrap.hidden, .map-wrap.hidden * { visibility: hidden !important; pointer-events: none; }
+
+.tabbar {
+  display: flex;
+  justify-content: space-around;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabbar button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
+  min-width: 0;
+}
+.tabbar button.active { color: var(--accent); font-weight: 600; }
+.tabbar svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 3rem;
+  line-height: 1.5;
+}
+.page h1 { margin: 0.25rem 0; font-size: 1.5rem; }
+.page h2 { margin-top: 1.75rem; font-size: 1.1rem; }
+.muted { color: var(--muted); }
+.placeholder {
+  padding: 0.75rem 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-style: italic;
+}
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--panel);
+}
+legend { font-weight: 600; padding: 0 0.25rem; }
+fieldset label { display: block; padding: 0.35rem 0; }

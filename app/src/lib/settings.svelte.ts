@@ -1,0 +1,38 @@
+// User settings, saved in this browser (localStorage). Nothing is sent anywhere.
+
+export type Units = 'imperial' | 'metric'
+
+export interface Settings {
+  units: Units
+  showContours: boolean
+  showHillshade: boolean
+}
+
+const KEY = 'lha.settings.v1'
+
+const defaults: Settings = {
+  units: 'imperial',
+  showContours: true,
+  showHillshade: true,
+}
+
+function load(): Settings {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return { ...defaults, ...JSON.parse(raw) }
+  } catch {
+    // Damaged or blocked storage: fall back to the defaults.
+  }
+  return { ...defaults }
+}
+
+export const settings: Settings = $state(load())
+
+/** Call after changing any setting to keep it for next time. */
+export function saveSettings(): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(settings))
+  } catch {
+    // Storage full or disabled: the setting still works until the page closes.
+  }
+}
