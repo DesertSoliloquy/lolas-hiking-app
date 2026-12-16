@@ -2,7 +2,7 @@
 // To switch map providers later, change these lines only.
 
 export const APP_NAME = "Lola's Hiking App"
-export const APP_VERSION = '0.1.0 (milestone 1)'
+export const APP_VERSION = '0.2.0 (milestone 2)'
 
 // OpenFreeMap: free, no key, no guarantee. https://openfreemap.org/tos/
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'

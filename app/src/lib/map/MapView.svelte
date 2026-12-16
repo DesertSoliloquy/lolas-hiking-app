@@ -8,6 +8,15 @@
   import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_STYLE_URL } from '../config'
   import { settings } from '../settings.svelte'
   import { addTerrain, setContoursVisible, setContourUnits, setHillshadeVisible } from './terrain'
+  import { addOverlays, LAYER, setMeasure, setPosition, setRecording, setTracks, setWaypoints } from './overlays'
+  import MapTools from './MapTools.svelte'
+  import { data, getTrackPoints, blankWaypoint } from '../data/store.svelte'
+  import { ui } from '../ui/state.svelte'
+  import { openNewWaypoint, openTrack, openWaypoint } from '../ui/editors.svelte'
+  import { gps, recorder } from '../gps/gps.svelte'
+  import { simplifyToLimit } from '../geo/geo'
+  import { terrainElevation } from '../geo/elevation'
+  import type { Track } from '../data/types'
 
   maplibregl.setWorkerUrl(workerUrl)
 
@@ -53,8 +62,21 @@
       addTerrain(m, settings.units)
       setContoursVisible(m, settings.showContours)
       setHillshadeVisible(m, settings.showHillshade)
+      addOverlays(m)
       ready = true
     })
+
+    m.on('click', (e) => onClick(m, e.point, e.lngLat))
+
+    // Hook for the automated browser tests only (address ending in ?test).
+    if (location.search.includes('test')) {
+      ;(window as unknown as Record<string, unknown>).__lhaDots = () =>
+        data.waypoints.slice(0, 2).map((w) => m.project([w.lon, w.lat]))
+    }
+    for (const layer of [LAYER.waypoints, LAYER.tracks]) {
+      m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))
+      m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ui.mapMode === 'add' ? 'crosshair' : ''))
+    }
 
     m.on('error', (e: ErrorEvent) => {
       // Show only the first problem, and only before the map has drawn.
@@ -97,6 +119,96 @@
     if (map && ready) setHillshadeVisible(map, on)
   })
 
+  // ---------- our overlays ----------
+
+  function hit(m: MLMap, point: { x: number; y: number }, layer: string) {
+    const r = 10
+    return m.queryRenderedFeatures([[point.x - r, point.y - r], [point.x + r, point.y + r]], { layers: [layer] })[0]
+  }
+
+  async function onClick(m: MLMap, point: { x: number; y: number }, ll: { lng: number; lat: number }) {
+    const wf = hit(m, point, LAYER.waypoints)
+    if (ui.mapMode === 'measure') {
+      if (!wf) return
+      const id = wf.properties.id as string
+      ui.measure = ui.measure.length >= 2 ? [id] : ui.measure[0] === id ? ui.measure : [...ui.measure, id]
+      if (ui.measure.length === 2) ui.mapMode = 'browse'
+      return
+    }
+    if (ui.mapMode === 'add') {
+      ui.mapMode = 'browse'
+      const draft = blankWaypoint(ll.lat, ll.lng, { eleSource: 'none' })
+      openNewWaypoint(draft)
+      const ele = await terrainElevation(ll.lat, ll.lng)
+      // Fill in the ground height if the editor is still open on this draft.
+      const { editors } = await import('../ui/editors.svelte')
+      if (ele != null && editors.waypoint?.id === draft.id && editors.waypoint.ele == null) {
+        editors.waypoint.ele = ele
+        editors.waypoint.eleSource = 'terrain'
+      }
+      return
+    }
+    if (wf) return openWaypoint(wf.properties.id as string)
+    const tf = hit(m, point, LAYER.tracks)
+    if (tf) openTrack(tf.properties.id as string)
+  }
+
+  $effect(() => {
+    if (map) map.getCanvas().style.cursor = ui.mapMode === 'add' ? 'crosshair' : ''
+  })
+
+  $effect(() => {
+    const wpts = data.waypoints
+    const picked = ui.measure
+    if (!map || !ready) return
+    setWaypoints(map, wpts, picked)
+    const a = wpts.find((w) => w.id === picked[0]) ?? null
+    const b = wpts.find((w) => w.id === picked[1]) ?? null
+    setMeasure(map, a, b)
+  })
+
+  // Tracks are drawn from simplified copies: every point is kept in storage,
+  // but at most 5,000 per track are drawn, so huge files stay smooth.
+  const drawCache = new Map<string, { key: number; pts: { lat: number; lon: number }[] }>()
+  $effect(() => {
+    const tracks = data.tracks
+    const solo = ui.soloTrack
+    void data.pointsVersion
+    if (!map || !ready) return
+    const m = map
+    const shown = solo ? tracks.filter((t) => t.id === solo) : tracks
+    Promise.all(
+      shown.map(async (t: Track) => {
+        const c = drawCache.get(t.id)
+        if (c && c.key === t.stats.pointCount + t.updatedAt) return { track: t, points: c.pts }
+        const pts = simplifyToLimit(await getTrackPoints(t.id), 5000)
+        drawCache.set(t.id, { key: t.stats.pointCount + t.updatedAt, pts })
+        return { track: t, points: pts }
+      }),
+    ).then((list) => setTracks(m, list))
+  })
+
+  $effect(() => {
+    const f = gps.fix
+    if (map && ready) setPosition(map, f)
+  })
+
+  $effect(() => {
+    const pts = recorder.points
+    void pts.length
+    if (map && ready) setRecording(map, pts.length > 5000 ? simplifyToLimit($state.snapshot(pts), 5000) : $state.snapshot(pts))
+  })
+
+  $effect(() => {
+    const f = ui.flyTo
+    if (!f || !map) return
+    if (f.bbox) {
+      const [w, s, e, n] = f.bbox
+      if (w === e && s === n) map.flyTo({ center: [w, s], zoom: 15 })
+      else map.fitBounds([[w, s], [e, n]], { padding: 50, maxZoom: 16, duration: 800 })
+    } else if (f.center) map.flyTo({ center: f.center, zoom: f.zoom ?? 15 })
+  })
+
   // When the map tab comes back into view, make sure it fills the space.
   $effect(() => {
     if (visible && map) requestAnimationFrame(() => map?.resize())
@@ -104,6 +216,7 @@
 </script>
 
 <div class="map" bind:this={container} data-testid="map"></div>
+{#if ready}<MapTools />{/if}
 {#if loadError && !ready}
   <div class="map-error" role="alert">
     The map could not load. Check your internet connection and reload the page.

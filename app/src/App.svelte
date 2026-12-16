@@ -3,8 +3,20 @@
   import About from './lib/tabs/About.svelte'
   import Settings from './lib/tabs/Settings.svelte'
   import ComingSoon from './lib/tabs/ComingSoon.svelte'
+  import Waypoints from './lib/tabs/Waypoints.svelte'
+  import Tracks from './lib/tabs/Tracks.svelte'
+  import ConfirmHost from './lib/ui/ConfirmHost.svelte'
+  import ExportDialog from './lib/ui/ExportDialog.svelte'
+  import ImportDialog from './lib/ui/ImportDialog.svelte'
+  import WaypointEditor from './lib/ui/WaypointEditor.svelte'
+  import TrackEditor from './lib/ui/TrackEditor.svelte'
+  import { ui, type Tab } from './lib/ui/state.svelte'
+  import { loadAll } from './lib/data/store.svelte'
+  import { onMount } from 'svelte'
 
-  type Tab = 'map' | 'waypoints' | 'tracks' | 'maps' | 'sync' | 'settings' | 'about'
+  onMount(() => {
+    loadAll()
+  })
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
     { id: 'map', label: 'Map', icon: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15' },
@@ -17,12 +29,16 @@
   ]
 
   const initial = (location.hash.slice(1) as Tab) || 'map'
-  let current: Tab = $state(tabs.some((t) => t.id === initial) ? initial : 'map')
+  ui.tab = tabs.some((t) => t.id === initial) ? initial : 'map'
+  const current = $derived(ui.tab)
 
   function select(id: Tab) {
-    current = id
-    history.replaceState(null, '', id === 'map' ? location.pathname : `#${id}`)
+    ui.tab = id
   }
+  $effect(() => {
+    const id = ui.tab
+    history.replaceState(null, '', id === 'map' ? location.pathname : `#${id}`)
+  })
 </script>
 
 <div class="shell">
@@ -33,19 +49,15 @@
     </section>
 
     {#if current === 'waypoints'}
-      <ComingSoon title="Waypoints" milestone={2}>
-        <p>Create waypoints by tapping the map or typing coordinates, sort them into categories, and pick a color for each.</p>
-      </ComingSoon>
+      <Waypoints />
     {:else if current === 'tracks'}
-      <ComingSoon title="Tracks" milestone={2}>
-        <p>Import and export GPX, KML/KMZ, GeoJSON and CSV, with distance, time, elevation gain and an elevation profile.</p>
-      </ComingSoon>
+      <Tracks />
     {:else if current === 'maps'}
-      <ComingSoon title="Offline maps" milestone={4}>
+      <ComingSoon title="Offline maps" milestone={5}>
         <p>On the phone apps: download an area for use with no signal, and delete it when done.</p>
       </ComingSoon>
     {:else if current === 'sync'}
-      <ComingSoon title="Sync" milestone={3}>
+      <ComingSoon title="Sync" milestone={4}>
         <p>Optional. Create an account only if you want to copy waypoints and tracks between your phone and this website.</p>
       </ComingSoon>
     {:else if current === 'settings'}
@@ -69,3 +81,10 @@
     {/each}
   </nav>
 </div>
+
+<WaypointEditor />
+<TrackEditor />
+<ImportDialog />
+<ExportDialog />
+<ConfirmHost />
+{#if ui.toast}<div class="toast" role="status" data-testid="toast">{ui.toast}</div>{/if}

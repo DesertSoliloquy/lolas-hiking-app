@@ -1,0 +1,37 @@
+// What the screens are showing right now. Not saved anywhere.
+
+export type Tab = 'map' | 'waypoints' | 'tracks' | 'maps' | 'sync' | 'settings' | 'about'
+export type MapMode = 'browse' | 'add' | 'measure'
+
+export const ui = $state({
+  tab: 'map' as Tab,
+  mapMode: 'browse' as MapMode,
+  /** Waypoint open in the editor (id), or 'new' with a draft. */
+  editingWaypoint: null as string | null,
+  /** Track open in the track editor. */
+  editingTrack: null as string | null,
+  /** Up to two waypoint ids picked for measuring. */
+  measure: [] as string[],
+  /** A track shown alone on the map (others hidden), or null for all. */
+  soloTrack: null as string | null,
+  /** Ask the map to fly here: [west, south, east, north] or a point. */
+  flyTo: null as null | { bbox?: [number, number, number, number]; center?: [number, number]; zoom?: number; seq: number },
+  toast: '' as string,
+})
+
+let flySeq = 0
+export function flyToBBox(bbox: [number, number, number, number]) {
+  ui.flyTo = { bbox, seq: ++flySeq }
+  ui.tab = 'map'
+}
+export function flyToPoint(lon: number, lat: number, zoom = 15) {
+  ui.flyTo = { center: [lon, lat], zoom, seq: ++flySeq }
+  ui.tab = 'map'
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | undefined
+export function toast(msg: string, ms = 3500) {
+  ui.toast = msg
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => (ui.toast = ''), ms)
+}

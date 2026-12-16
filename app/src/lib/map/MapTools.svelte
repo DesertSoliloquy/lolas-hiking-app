@@ -1,0 +1,217 @@
+<script lang="ts">
+  // Buttons and live panels floating over the map.
+  import { ui, toast } from '../ui/state.svelte'
+  import { data } from '../data/store.svelte'
+  import { settings } from '../settings.svelte'
+  import { openNewWaypoint, openTrack } from '../ui/editors.svelte'
+  import Modal from '../ui/Modal.svelte'
+  import {
+    AVERAGE_INTERVAL, averagedWaypoint, averaging, cancelAveraging, currentSpeed, gps, hereWaypoint,
+    recorder, startAveraging, startRecording, stopRecording, travelHeading,
+  } from '../gps/gps.svelte'
+  import { bearing, compassPoint, distance } from '../geo/geo'
+  import { fmtDistance, fmtDistanceBoth, fmtDuration, fmtSpeedBoth } from '../geo/format'
+
+  const measured = $derived.by(() => {
+    if (ui.measure.length !== 2) return null
+    const a = data.waypoints.find((w) => w.id === ui.measure[0])
+    const b = data.waypoints.find((w) => w.id === ui.measure[1])
+    if (!a || !b) return null
+    const brg = bearing(a.lat, a.lon, b.lat, b.lon)
+    return { a, b, d: distance(a.lat, a.lon, b.lat, b.lon), brg }
+  })
+
+  function setMode(m: typeof ui.mapMode) {
+    ui.mapMode = ui.mapMode === m ? 'browse' : m
+    ui.measure = []
+    if (ui.mapMode === 'add') toast('Tap the map where the waypoint goes.')
+    if (ui.mapMode === 'measure') toast('Tap two waypoints.')
+  }
+
+  // Start / stop track dialogs (captions)
+  let askStart = $state(false)
+  let askStop = $state(false)
+  let caption = $state('')
+  let endCaption = $state('')
+  let trackName = $state('')
+
+  async function finish() {
+    const id = await stopRecording(endCaption, caption, trackName)
+    askStop = false
+    toast(id ? 'Track saved.' : 'Too few points to save a track.')
+    if (id) openTrack(id)
+  }
+
+  let askAverage = $state(false)
+  let avgCount = $state(24)
+
+  // Use the averaged result as soon as it is ready.
+  $effect(() => {
+    if (averaging.result && !averaging.active) {
+      const w = averagedWaypoint()
+      averaging.result = null
+      if (w) openNewWaypoint(w)
+    }
+  })
+
+  const heading = $derived(recorder.points.length && travelHeading())
+  const speed = $derived(recorder.points.length ? currentSpeed() : null)
+</script>
+
+<div class="tools" class:recording={recorder.active}>
+  <button class="tool" class:on={ui.mapMode === 'add'} onclick={() => setMode('add')} data-testid="add-waypoint">＋ Waypoint</button>
+  <button class="tool" class:on={ui.mapMode === 'measure'} onclick={() => setMode('measure')} data-testid="measure">⇔ Measure</button>
+  {#if ui.soloTrack}
+    <button class="tool" onclick={() => (ui.soloTrack = null)}>Show all tracks</button>
+  {/if}
+  {#if gps.source !== 'none'}
+    {#if recorder.active}
+      <button class="tool stop" onclick={() => { endCaption = ''; trackName = ''; askStop = true }} data-testid="stop-track">■ Stop track</button>
+    {:else}
+      <button class="tool rec" onclick={() => { caption = ''; askStart = true }} data-testid="start-track">● Start track</button>
+    {/if}
+    <button class="tool" onclick={() => { const w = hereWaypoint(); if (w) openNewWaypoint(w); else toast('No GPS reading yet.') }}>⌖ Mark here</button>
+    <button class="tool" onclick={() => (averaging.active ? cancelAveraging() : (askAverage = true))} data-testid="average">
+      {averaging.active ? '✕ Stop averaging' : '◎ Average'}
+    </button>
+  {/if}
+</div>
+
+{#if recorder.active}
+  <div class="banner" role="status" data-testid="recording-banner">● Recording{recorder.startCaption ? `: ${recorder.startCaption}` : ''}</div>
+{/if}
+
+<div class="panels">
+  {#if measured}
+    <div class="panel" data-testid="measure-result">
+      <strong>{measured.a.name}</strong> to <strong>{measured.b.name}</strong><br />
+      {fmtDistanceBoth(measured.d)} · bearing {Math.round(measured.brg)}° {compassPoint(measured.brg)}
+      <button class="btn small" onclick={() => (ui.measure = [])}>Clear</button>
+    </div>
+  {/if}
+  {#if averaging.active}
+    <div class="panel" data-testid="averaging">
+      Averaging: {averaging.readings.length} of {averaging.target} readings (every {AVERAGE_INTERVAL} s)
+      <progress value={averaging.readings.length} max={averaging.target}></progress>
+    </div>
+  {/if}
+  {#if recorder.active}
+    <div class="panel live" data-testid="live-stats">
+      <div><span>Distance</span><strong>{fmtDistanceBoth(recorder.distance)}</strong></div>
+      <div><span>Speed</span><strong>{fmtSpeedBoth(speed)}</strong></div>
+      <div><span>Elapsed</span><strong>{fmtDuration(gps.now - recorder.startedAt)}</strong></div>
+      <div><span>Now</span><strong>{new Date(gps.now).toLocaleTimeString()}</strong></div>
+      <div><span>Heading</span><strong>{heading == null || heading === 0 && recorder.points.length < 2 ? '—' : `${Math.round(heading)}° ${compassPoint(heading)}`}</strong></div>
+    </div>
+  {/if}
+  {#if gps.source === 'simulator'}
+    <div class="panel small muted">
+      Simulated GPS · {settings.pollSeconds ? `reading every ${settings.pollSeconds} s` : 'readings off'}
+      {#if gps.fix}· ±{fmtDistance(gps.fix.accuracy, settings.units)}{/if}
+    </div>
+  {/if}
+</div>
+
+{#if askStart}
+  <Modal title="Start track" onclose={() => (askStart = false)}>
+    <label class="field">Caption (optional) <input bind:value={caption} placeholder="e.g. Clear skies, leaving the trailhead" /></label>
+    {#snippet footer()}
+      <button class="btn" onclick={() => (askStart = false)}>Cancel</button>
+      <button class="btn primary" onclick={() => { startRecording(caption); askStart = false }} data-testid="start-go">Start recording</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if askStop}
+  <Modal title="Stop track" onclose={() => (askStop = false)}>
+    <label class="field">Track name <input bind:value={trackName} placeholder="Leave empty for today's date" /></label>
+    <label class="field">Start caption <input bind:value={caption} /></label>
+    <label class="field">End caption <input bind:value={endCaption} placeholder="e.g. Back at the car" /></label>
+    {#snippet footer()}
+      <button class="btn" onclick={() => (askStop = false)}>Keep recording</button>
+      <button class="btn primary" onclick={finish} data-testid="stop-go">Stop and save</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if askAverage}
+  <Modal title="Average a waypoint" onclose={() => (askAverage = false)}>
+    <p>Stay still. The app takes a reading every {AVERAGE_INTERVAL} seconds and averages them, giving more weight to readings with smaller error circles.</p>
+    <label class="field">
+      Number of readings
+      <select bind:value={avgCount}>
+        {#each [4, 8, 12, 24, 40, 60] as n}<option value={n}>{n} ({fmtDuration(n * AVERAGE_INTERVAL * 1000)})</option>{/each}
+      </select>
+    </label>
+    {#snippet footer()}
+      <button class="btn" onclick={() => (askAverage = false)}>Cancel</button>
+      <button class="btn primary" onclick={() => { startAveraging(avgCount); askAverage = false }} data-testid="average-go">Start</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+<style>
+  .tools {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 60px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .tool {
+    pointer-events: auto;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--ink);
+    border-radius: 18px;
+    padding: 7px 12px;
+    font: inherit;
+    font-size: 0.85rem;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+    cursor: pointer;
+  }
+  .tool.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tool.rec { color: #c62828; font-weight: 600; }
+  .tool.stop { background: #c62828; color: #fff; border-color: #c62828; font-weight: 600; }
+  .banner {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: #c62828;
+    color: #fff;
+    font-weight: 700;
+    text-align: center;
+    padding: 5px;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .tools.recording { top: 38px; }
+  .panels {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 46px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+  .panel {
+    pointer-events: auto;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18);
+    max-width: 100%;
+  }
+  .panel progress { width: 100%; }
+  .live { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
+  .live span { display: block; font-size: 0.72rem; color: var(--muted); }
+  .live strong { font-size: 0.95rem; }
+</style>

@@ -1,5 +1,39 @@
 <script lang="ts">
   import { settings, saveSettings } from '../settings.svelte'
+  import { data, getTrackPoints, restoreAll } from '../data/store.svelte'
+  import { gps, startSimulator, stopSimulator } from '../gps/gps.svelte'
+  import { toast, ui } from '../ui/state.svelte'
+
+  const POLL_CHOICES = [0, ...Array.from({ length: 20 }, (_, i) => (i + 1) * 30)]
+  const pollLabel = (s: number) => (s === 0 ? 'Off (0 seconds)' : s < 60 ? `${s} seconds` : s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`)
+
+  let simTrack = $state('')
+
+  async function startSim() {
+    const t = data.tracks.find((x) => x.id === simTrack)
+    if (!t) {
+      toast('Choose a track to replay.')
+      return
+    }
+    startSimulator(await getTrackPoints(t.id), t.name)
+    ui.tab = 'map'
+    toast(`Simulating GPS along "${t.name}".`)
+  }
+
+  async function restore(e: Event) {
+    const input = e.target as HTMLInputElement
+    const f = input.files?.[0]
+    input.value = ''
+    if (!f) return
+    try {
+      const b = JSON.parse(await f.text())
+      if (!Array.isArray(b.waypoints) || !Array.isArray(b.tracks)) throw new Error('not a backup file')
+      const n = await restoreAll(b)
+      toast(`Restored ${n} items.`)
+    } catch (err) {
+      toast(`Could not restore: ${(err as Error).message}`)
+    }
+  }
 </script>
 
 <article class="page">
@@ -18,5 +52,54 @@
     <label><input type="checkbox" bind:checked={settings.showHillshade} onchange={saveSettings} /> Hillshading</label>
   </fieldset>
 
-  <p class="muted">More settings (GPS polling, orientation lock, coordinate formats) arrive with the phone apps.</p>
+  <fieldset>
+    <legend>GPS</legend>
+    <label class="field">
+      Time between location readings
+      <select bind:value={settings.pollSeconds} onchange={saveSettings} data-testid="poll">
+        {#each POLL_CHOICES as s}<option value={s}>{pollLabel(s)}</option>{/each}
+      </select>
+    </label>
+    <p class="muted small">Longer gaps save battery. "Off" stops location readings completely. Waypoint averaging always reads every 15 seconds while it runs.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>GPS simulator (for testing)</legend>
+    <p class="muted small">This website never asks for your location. The simulator replays one of your tracks as if you were walking it, so recording, live distance, averaging and error circles can be tested at a desk.</p>
+    <label><input type="checkbox" bind:checked={settings.simulator} onchange={() => { saveSettings(); if (!settings.simulator) stopSimulator() }} data-testid="sim-enable" /> Show the simulator</label>
+    {#if settings.simulator}
+      <label class="field">
+        Track to replay
+        <select bind:value={simTrack} data-testid="sim-track">
+          <option value="">Choose a track…</option>
+          {#each data.tracks as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+        </select>
+      </label>
+      <label class="field">
+        Speed
+        <select bind:value={settings.simSpeed} onchange={saveSettings}>
+          <option value={1}>Real time</option>
+          <option value={10}>10 × faster</option>
+          <option value={60}>60 × faster</option>
+          <option value={300}>300 × faster</option>
+        </select>
+      </label>
+      <div class="row">
+        {#if gps.source === 'simulator'}
+          <button class="btn danger" onclick={stopSimulator}>Stop simulator</button>
+          <span class="muted small">Replaying "{gps.simTrackName}"{gps.simDone ? ' (reached the end)' : ''}</span>
+        {:else}
+          <button class="btn primary" onclick={startSim} data-testid="sim-start">Start simulator</button>
+        {/if}
+      </div>
+    {/if}
+  </fieldset>
+
+  <fieldset>
+    <legend>Backup</legend>
+    <p class="muted small">"Backup" on the Waypoints tab saves everything to one file. Restore it here, on this or another device.</p>
+    <label class="btn">Restore a backup<input type="file" accept=".json" onchange={restore} hidden /></label>
+  </fieldset>
+
+  <p class="muted">More settings (orientation lock, keep screen on, coordinate formats) arrive with the phone apps.</p>
 </article>

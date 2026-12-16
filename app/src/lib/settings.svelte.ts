@@ -6,6 +6,11 @@ export interface Settings {
   units: Units
   showContours: boolean
   showHillshade: boolean
+  /** Seconds between GPS readings: 0 = GPS off, otherwise 30, 60, 90 ... */
+  pollSeconds: number
+  /** Test tool: replays a track as if it were live GPS. */
+  simulator: boolean
+  simSpeed: number
 }
 
 const KEY = 'lha.settings.v1'
@@ -14,6 +19,9 @@ const defaults: Settings = {
   units: 'imperial',
   showContours: true,
   showHillshade: true,
+  pollSeconds: 30,
+  simulator: false,
+  simSpeed: 10,
 }
 
 function load(): Settings {

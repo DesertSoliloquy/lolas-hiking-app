@@ -10,21 +10,22 @@ A free hiking map for the web, Android and iPhone.
 
 ## Status
 
-Milestone 1 of 6: the website map with contour lines and hillshading, plus the About and Settings tabs.
+Milestone 2 of 7: waypoints, categories, tracks, import and export, measuring, recording and averaging (with a GPS simulator for testing in a browser).
 
 | Milestone | What | Status |
 | --- | --- | --- |
 | 1 | Repo and map | Done |
-| 2 | Waypoints, categories, tracks, import and export | Next |
-| 3 | Sync server and accounts (PHP and MySQL) | |
-| 4 | Android app | |
-| 5 | iPhone app and TestFlight | |
-| 6 | Release | |
+| 2 | Waypoints, categories, tracks, import and export | Done |
+| 3 | US trails overlay (USGS National Transportation Dataset) | Next |
+| 4 | Sync server and accounts (PHP and MySQL) | |
+| 5 | Android app | |
+| 6 | iPhone app and TestFlight | |
+| 7 | Release | |
 
 ## Folders
 
 - `app/`: the app itself (TypeScript, Svelte, Vite, MapLibre GL JS). The same code becomes the website and, later, the phone apps.
-- `server/` (milestone 3): the sync server for cPanel hosting.
+- `server/` (milestone 4): the sync server for cPanel hosting.
 
 ## Run it on your own computer
 
