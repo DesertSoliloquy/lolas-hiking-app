@@ -53,3 +53,7 @@ Every outside address is in [`app/src/lib/config.ts`](app/src/lib/config.ts):
 
 - Map: [OpenFreeMap](https://openfreemap.org), map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 - Elevation: [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles) ([attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md))
+
+## License
+
+[MIT](LICENSE): anyone may use, copy and change it, with credit.
