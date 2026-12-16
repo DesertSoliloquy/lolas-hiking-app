@@ -1,0 +1,46 @@
+# Builds the US trails layer from USGS data and stores it as a release named "trails-data".
+# Run it by hand: Actions tab > "Build US trails" > Run workflow, and type the states.
+# The website workflow then copies the release into the site under trails/.
+name: Build US trails
+
+on:
+  workflow_dispatch:
+    inputs:
+      states:
+        description: 'State codes, separated by spaces (for example: CO NM UT)'
+        required: true
+        default: 'CO NM'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tippecanoe
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tippecanoe
+      - name: Build the trail files
+        working-directory: trails
+        env:
+          STATES: ${{ inputs.states }}
+        run: python3 build_all.py "$RUNNER_TEMP/trails" $STATES
+      - name: Pack them
+        run: tar -czf "$RUNNER_TEMP/trails.tar.gz" -C "$RUNNER_TEMP" trails && ls -la "$RUNNER_TEMP/trails.tar.gz"
+      - name: Replace the trails-data release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATES: ${{ inputs.states }}
+        run: |
+          gh release delete trails-data --yes --cleanup-tag || true
+          gh release create trails-data "$RUNNER_TEMP/trails.tar.gz" \
+            --title "US trails data" \
+            --notes "Built from the USGS National Transportation Dataset (public domain) for: $STATES" \
+            --latest=false
+      - name: Publish the website again with the new trails
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

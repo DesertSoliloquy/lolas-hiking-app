@@ -3,6 +3,7 @@
 
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { colorHex, WAYPOINT_COLORS, type Category, type ColorId, type Track, type TrackPoint, type Waypoint } from '../data/types'
+import { splitSegments } from '../geo/geo'
 
 export type ExportFormat = 'gpx' | 'kml' | 'kmz' | 'geojson' | 'csv'
 
@@ -153,7 +154,8 @@ export function toGPX(b: ExportBundle): string {
       `    <extensions><gpxx:TrackExtension><gpxx:DisplayColor>${GARMIN_FROM_OURS[t.color]}</gpxx:DisplayColor></gpxx:TrackExtension></extensions>`,
     )
     out.push('    <trkseg>')
-    for (const p of points) {
+    for (const [i, p] of points.entries()) {
+      if (p.seg && i > 0) out.push('    </trkseg>', '    <trkseg>')
       let s = `      <trkpt lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}">`
       if (p.ele != null) s += `<ele>${p.ele.toFixed(1)}</ele>`
       if (p.time != null) s += `<time>${iso(p.time)}</time>`
@@ -215,10 +217,21 @@ export function parseGPX(text: string): ImportResult {
   ]
   for (const [t, ptTag] of lines) {
     const points: TrackPoint[] = []
-    for (const el of byTag(t, ptTag)) {
-      const p = gpxPoint(el)
-      if (p) points.push(p)
-      else skipped++
+    const pieces = ptTag === 'trkpt' ? byTag(t, 'trkseg') : []
+    for (const piece of pieces.length ? pieces : [t]) {
+      let first = points.length > 0
+      for (const el of byTag(piece, ptTag)) {
+        const p = gpxPoint(el)
+        if (!p) {
+          skipped++
+          continue
+        }
+        if (first) {
+          p.seg = true
+          first = false
+        }
+        points.push(p)
+      }
     }
     if (points.length < 2) continue
     res.tracks.push({
@@ -283,9 +296,14 @@ export function toKML(b: ExportBundle): string {
       const desc = [t.startCaption, t.endCaption].filter(Boolean).join(' / ')
       if (desc) out.push(`<description>${esc(desc)}</description>`)
       out.push(`<styleUrl>#trk-${t.color}</styleUrl>`)
-      out.push('<LineString><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><coordinates>')
-      out.push(points.map((p) => `${p.lon.toFixed(7)},${p.lat.toFixed(7)}${p.ele != null ? ',' + p.ele.toFixed(1) : ''}`).join(' '))
-      out.push('</coordinates></LineString>')
+      const pieces = splitSegments(points)
+      if (pieces.length > 1) out.push('<MultiGeometry>')
+      for (const piece of pieces) {
+        out.push('<LineString><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><coordinates>')
+        out.push(piece.map((p) => `${p.lon.toFixed(7)},${p.lat.toFixed(7)}${p.ele != null ? ',' + p.ele.toFixed(1) : ''}`).join(' '))
+        out.push('</coordinates></LineString>')
+      }
+      if (pieces.length > 1) out.push('</MultiGeometry>')
       out.push('</Placemark>')
     }
     if (name) out.push('</Folder>')
@@ -345,10 +363,15 @@ export function parseKML(text: string): ImportResult {
       if (points.length >= 2) res.tracks.push({ name, notes, points, color, category: folder })
       continue
     }
+    // Several lines in one placemark (MultiGeometry) are one track in pieces.
+    const points: TrackPoint[] = []
     for (const ls of byTag(pm, 'LineString')) {
-      const points = parseCoords(byTag(ls, 'coordinates')[0]?.textContent ?? '')
-      if (points.length >= 2) res.tracks.push({ name, notes, points, color, category: folder })
+      const piece = parseCoords(byTag(ls, 'coordinates')[0]?.textContent ?? '')
+      if (piece.length < 2) continue
+      if (points.length) piece[0].seg = true
+      points.push(...piece)
     }
+    if (points.length >= 2) res.tracks.push({ name, notes, points, color, category: folder })
   }
   return res
 }
@@ -381,7 +404,7 @@ export function toGeoJSON(b: ExportBundle): string {
   for (const { track: t, points } of b.tracks) {
     features.push({
       type: 'Feature',
-      geometry: { type: 'LineString', coordinates: points.map((p) => (p.ele != null ? [p.lon, p.lat, p.ele] : [p.lon, p.lat])) },
+      geometry: geoLine(points),
       properties: {
         name: t.name,
         start_caption: t.startCaption,
@@ -429,10 +452,14 @@ export function parseGeoJSON(text: string): ImportResult {
       const points = toPts(g.coordinates ?? [], p.times ?? p.coordTimes)
       if (points.length >= 2) res.tracks.push({ name, notes, points, color, category })
     } else if (g.type === 'MultiLineString') {
-      ;(g.coordinates ?? []).forEach((line: number[][], i: number) => {
-        const points = toPts(line)
-        if (points.length >= 2) res.tracks.push({ name: g.coordinates.length > 1 ? `${name} (${i + 1})` : name, notes, points, color, category })
-      })
+      const points: TrackPoint[] = []
+      for (const line of (g.coordinates ?? []) as number[][][]) {
+        const piece = toPts(line)
+        if (piece.length < 2) continue
+        if (points.length) piece[0].seg = true
+        points.push(...piece)
+      }
+      if (points.length >= 2) res.tracks.push({ name, notes, points, color, category })
     }
   }
   return res
@@ -569,4 +596,12 @@ export function exportBundle(b: ExportBundle, format: ExportFormat): { data: str
 export function fileName(title: string, ext: string): string {
   const base = title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'export'
   return `${base}.${ext}`
+}
+
+function geoLine(points: TrackPoint[]) {
+  const coord = (p: TrackPoint) => (p.ele != null ? [p.lon, p.lat, p.ele] : [p.lon, p.lat])
+  const pieces = splitSegments(points)
+  return pieces.length > 1
+    ? { type: 'MultiLineString' as const, coordinates: pieces.map((piece) => piece.map(coord)) }
+    : { type: 'LineString' as const, coordinates: points.map(coord) }
 }

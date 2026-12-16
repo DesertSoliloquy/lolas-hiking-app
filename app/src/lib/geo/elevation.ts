@@ -39,7 +39,16 @@ export async function terrainElevation(lat: number, lon: number): Promise<number
     cache.delete(key)
     return null
   }
-  const i = (Math.min(255, Math.floor(py)) * 256 + Math.min(255, Math.floor(px))) * 4
-  const [r, g, b] = [img.data[i], img.data[i + 1], img.data[i + 2]]
-  return Math.round((r * 256 + g + b / 256 - 32768) * 10) / 10 // terrarium encoding
+  // Blend the four nearest pixels (bilinear), so heights change smoothly along a line.
+  const at = (x: number, y: number) => {
+    const i = (Math.max(0, Math.min(255, y)) * 256 + Math.max(0, Math.min(255, x))) * 4
+    return img.data[i] * 256 + img.data[i + 1] + img.data[i + 2] / 256 - 32768 // terrarium encoding
+  }
+  const x0 = Math.floor(px - 0.5)
+  const y0 = Math.floor(py - 0.5)
+  const fx = px - 0.5 - x0
+  const fy = py - 0.5 - y0
+  const top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx
+  const bottom = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx
+  return Math.round((top * (1 - fy) + bottom * fy) * 10) / 10
 }

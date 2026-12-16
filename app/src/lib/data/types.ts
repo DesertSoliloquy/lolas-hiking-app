@@ -57,6 +57,8 @@ export interface TrackPoint {
   ele: number | null
   time: number | null
   accuracy: number | null
+  /** True on the first point of a new piece: there is a gap before it (GPX trkseg). */
+  seg?: boolean
 }
 
 export interface TrackStats {
@@ -79,6 +81,8 @@ export interface Track extends Stamped {
   startedAt: number | null
   endedAt: number | null
   stats: TrackStats
+  /** Set on a trail downloaded from the US trails layer (its id there). */
+  trailId?: string
 }
 
 export function newId(): string {

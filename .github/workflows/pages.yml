@@ -32,6 +32,16 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      - name: Add the US trails data, if it has been built (see trails.yml)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download trails-data -p trails.tar.gz -D "$RUNNER_TEMP"; then
+            tar -xzf "$RUNNER_TEMP/trails.tar.gz" -C dist
+            du -sh dist/trails
+          else
+            echo "No trails data yet."
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist

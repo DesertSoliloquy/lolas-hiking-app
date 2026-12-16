@@ -10,14 +10,14 @@ A free hiking map for the web, Android and iPhone.
 
 ## Status
 
-Milestone 2 of 7: waypoints, categories, tracks, import and export, measuring, recording and averaging (with a GPS simulator for testing in a browser).
+Milestone 3 of 7: the US trails layer (Colorado and New Mexico so far), on top of waypoints, categories, tracks, import and export, measuring, recording and averaging.
 
 | Milestone | What | Status |
 | --- | --- | --- |
 | 1 | Repo and map | Done |
 | 2 | Waypoints, categories, tracks, import and export | Done |
-| 3 | US trails overlay (USGS National Transportation Dataset) | Next |
-| 4 | Sync server and accounts (PHP and MySQL) | |
+| 3 | US trails overlay (USGS National Transportation Dataset) | Done |
+| 4 | Sync server and accounts (PHP and MySQL) | Next |
 | 5 | Android app | |
 | 6 | iPhone app and TestFlight | |
 | 7 | Release | |
@@ -25,6 +25,7 @@ Milestone 2 of 7: waypoints, categories, tracks, import and export, measuring, r
 ## Folders
 
 - `app/`: the app itself (TypeScript, Svelte, Vite, MapLibre GL JS). The same code becomes the website and, later, the phone apps.
+- `trails/`: builds the US trails data from USGS files (see trails/README.md).
 - `server/` (milestone 4): the sync server for cPanel hosting.
 
 ## Run it on your own computer

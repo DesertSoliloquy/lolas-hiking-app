@@ -3,6 +3,7 @@
 
 import type { GeoJSONSource, Map as MLMap } from 'maplibre-gl'
 import type { FeatureCollection, Feature, Polygon } from 'geojson'
+import { splitSegments } from '../geo/geo'
 import { colorHex, type Track, type TrackPoint, type Waypoint } from '../data/types'
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -115,12 +116,15 @@ export function setWaypoints(map: MLMap, waypoints: Waypoint[], picked: string[]
 }
 
 /** Tracks arrive already simplified for drawing (see MapView). */
-export function setTracks(map: MLMap, tracks: { track: Track; points: { lat: number; lon: number }[] }[]): void {
+export function setTracks(map: MLMap, tracks: { track: Track; points: { lat: number; lon: number; seg?: boolean }[] }[]): void {
   src(map, 'lha-tracks')?.setData({
     type: 'FeatureCollection',
     features: tracks.map(({ track, points }) => ({
       type: 'Feature',
-      geometry: { type: 'LineString', coordinates: points.map((p) => [p.lon, p.lat]) },
+      geometry: {
+        type: 'MultiLineString',
+        coordinates: splitSegments(points).map((piece) => piece.map((p) => [p.lon, p.lat])),
+      },
       properties: { id: track.id, name: track.name, color: colorHex(track.color) },
     })),
   })

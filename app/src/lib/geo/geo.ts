@@ -30,9 +30,10 @@ export function compassPoint(b: number): string {
 }
 
 /** Sum of point-to-point distances, in metres. */
-export function pathLength(points: { lat: number; lon: number }[]): number {
+export function pathLength(points: { lat: number; lon: number; seg?: boolean }[]): number {
   let d = 0
   for (let i = 1; i < points.length; i++) {
+    if (points[i].seg) continue // a gap between pieces is not walked
     d += distance(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon)
   }
   return d
@@ -64,6 +65,16 @@ export function gainLoss(eles: (number | null)[], threshold = 3): { gain: number
   return { gain, loss }
 }
 
+/** Split a track into its pieces (a new piece starts at each point marked seg). */
+export function splitSegments<T extends { seg?: boolean }>(points: T[]): T[][] {
+  const out: T[][] = []
+  for (const p of points) {
+    if (p.seg || !out.length) out.push([])
+    out[out.length - 1].push(p)
+  }
+  return out
+}
+
 export function trackStats(points: TrackPoint[]): TrackStats {
   let minEle: number | null = null
   let maxEle: number | null = null
@@ -76,7 +87,14 @@ export function trackStats(points: TrackPoint[]): TrackStats {
     w = Math.min(w, p.lon); e = Math.max(e, p.lon)
     s = Math.min(s, p.lat); n = Math.max(n, p.lat)
   }
-  const { gain, loss } = gainLoss(points.map((p) => p.ele))
+  // Climb is counted within each piece, never across a gap between pieces.
+  let gain = 0
+  let loss = 0
+  for (const piece of splitSegments(points)) {
+    const gl = gainLoss(piece.map((p) => p.ele))
+    gain += gl.gain
+    loss += gl.loss
+  }
   const times = points.map((p) => p.time).filter((t): t is number => t != null)
   return {
     distance: pathLength(points),
@@ -145,8 +163,15 @@ export function simplifyIndexes(points: { lat: number; lon: number }[], toleranc
 }
 
 /** Simplify to at most `maxPoints`, raising the tolerance until it fits. */
-export function simplifyToLimit<T extends { lat: number; lon: number }>(points: T[], maxPoints: number, startTolerance = 2): T[] {
+export function simplifyToLimit<T extends { lat: number; lon: number; seg?: boolean }>(points: T[], maxPoints: number, startTolerance = 2): T[] {
   if (points.length <= maxPoints) return points
+  if (points.some((p, i) => i > 0 && p.seg)) {
+    // Simplify each piece on its own (its first point, which marks the gap, is always kept).
+    return splitSegments(points).flatMap((piece) =>
+      simplifyToLimit(piece.map((p) => ({ ...p, seg: false })), Math.max(2, Math.floor((maxPoints * piece.length) / points.length)), startTolerance)
+        .map((p, i) => (i === 0 ? { ...p, seg: piece[0].seg } : p)),
+    )
+  }
   let tol = startTolerance
   let idx = simplifyIndexes(points, tol)
   while (idx.length > maxPoints && tol < 5000) {

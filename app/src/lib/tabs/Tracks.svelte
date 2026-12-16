@@ -6,6 +6,7 @@
   import { flyToBBox, ui } from '../ui/state.svelte'
   import { settings } from '../settings.svelte'
   import { fmtDistance, fmtDuration, fmtElevation } from '../geo/format'
+  import TrailSearch from './TrailSearch.svelte'
 
   let search = $state('')
   let catFilter = $state('all')
@@ -27,6 +28,13 @@
 
 <article class="page">
   <h1>Tracks</h1>
+  <div class="seg" role="tablist">
+    <button role="tab" aria-selected={ui.tracksView === 'mine'} class:on={ui.tracksView === 'mine'} onclick={() => (ui.tracksView = 'mine')}>My tracks</button>
+    <button role="tab" aria-selected={ui.tracksView === 'us'} class:on={ui.tracksView === 'us'} onclick={() => (ui.tracksView = 'us')} data-testid="us-trails">US trails</button>
+  </div>
+  {#if ui.tracksView === 'us'}
+    <TrailSearch />
+  {:else}
   <div class="row wrap toolbar">
     <input type="search" placeholder="Search tracks" bind:value={search} aria-label="Search tracks" />
     <select bind:value={catFilter} aria-label="Category">
@@ -61,4 +69,29 @@
       </li>
     {/each}
   </ul>
+  {/if}
 </article>
+
+<style>
+  .seg {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 0.75rem;
+  }
+  .seg button {
+    flex: 1;
+    padding: 0.5rem;
+    border: 0;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+  .seg button.on {
+    background: var(--accent, #2f5d3a);
+    color: #fff;
+    font-weight: 600;
+  }
+</style>

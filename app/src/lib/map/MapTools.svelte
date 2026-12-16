@@ -64,6 +64,9 @@
   {#if ui.soloTrack}
     <button class="tool" onclick={() => (ui.soloTrack = null)}>Show all tracks</button>
   {/if}
+  {#if ui.soloTrail}
+    <button class="tool" onclick={() => (ui.soloTrail = null)} data-testid="show-all-trails">Show all trails</button>
+  {/if}
   {#if gps.source !== 'none'}
     {#if recorder.active}
       <button class="tool stop" onclick={() => { endCaption = ''; trackName = ''; askStop = true }} data-testid="stop-track">■ Stop track</button>

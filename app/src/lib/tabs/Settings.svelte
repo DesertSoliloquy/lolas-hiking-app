@@ -50,6 +50,7 @@
     <legend>Map layers</legend>
     <label><input type="checkbox" bind:checked={settings.showContours} onchange={saveSettings} /> Contour lines (zoom in to see them)</label>
     <label><input type="checkbox" bind:checked={settings.showHillshade} onchange={saveSettings} /> Hillshading</label>
+    <label><input type="checkbox" bind:checked={settings.showTrails} onchange={saveSettings} data-testid="trails-setting" /> US trails (fetched from the internet while shown; search them in Tracks)</label>
   </fieldset>
 
   <fieldset>

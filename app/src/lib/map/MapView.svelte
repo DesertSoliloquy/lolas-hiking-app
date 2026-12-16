@@ -10,6 +10,7 @@
   import { addTerrain, setContoursVisible, setContourUnits, setHillshadeVisible } from './terrain'
   import { addOverlays, LAYER, setMeasure, setPosition, setRecording, setTracks, setWaypoints } from './overlays'
   import MapTools from './MapTools.svelte'
+  import { filterTrails, showTrailsLayer, TRAIL_LAYER } from './trailsLayer'
   import { data, getTrackPoints, blankWaypoint } from '../data/store.svelte'
   import { ui } from '../ui/state.svelte'
   import { openNewWaypoint, openTrack, openWaypoint } from '../ui/editors.svelte'
@@ -63,6 +64,7 @@
       setContoursVisible(m, settings.showContours)
       setHillshadeVisible(m, settings.showHillshade)
       addOverlays(m)
+      showTrailsLayer(m, settings.showTrails)
       ready = true
     })
 
@@ -72,8 +74,9 @@
     if (location.search.includes('test')) {
       ;(window as unknown as Record<string, unknown>).__lhaDots = () =>
         data.waypoints.slice(0, 2).map((w) => m.project([w.lon, w.lat]))
+      ;(window as unknown as Record<string, unknown>).__lhaMap = m
     }
-    for (const layer of [LAYER.waypoints, LAYER.tracks]) {
+    for (const layer of [LAYER.waypoints, LAYER.tracks, TRAIL_LAYER.line]) {
       m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))
       m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ui.mapMode === 'add' ? 'crosshair' : ''))
     }
@@ -150,8 +153,23 @@
     }
     if (wf) return openWaypoint(wf.properties.id as string)
     const tf = hit(m, point, LAYER.tracks)
-    if (tf) openTrack(tf.properties.id as string)
+    if (tf) return openTrack(tf.properties.id as string)
+    const trail = settings.showTrails && m.getLayer(TRAIL_LAYER.line) ? hit(m, point, TRAIL_LAYER.line) : undefined
+    if (trail) ui.openTrail = trail.properties.id as string
   }
+
+  // US trails: add or remove the layer, and keep its filters in step.
+  $effect(() => {
+    const on = settings.showTrails
+    if (map && ready) showTrailsLayer(map, on)
+  })
+  $effect(() => {
+    const on = settings.showTrails
+    const use = settings.trailUse
+    const solo = ui.soloTrail
+    const picked = ui.openTrail
+    if (map && ready && on) filterTrails(map, use, solo, picked)
+  })
 
   $effect(() => {
     if (map) map.getCanvas().style.cursor = ui.mapMode === 'add' ? 'crosshair' : ''

@@ -10,6 +10,7 @@
   import ImportDialog from './lib/ui/ImportDialog.svelte'
   import WaypointEditor from './lib/ui/WaypointEditor.svelte'
   import TrackEditor from './lib/ui/TrackEditor.svelte'
+  import TrailPanel from './lib/ui/TrailPanel.svelte'
   import { ui, type Tab } from './lib/ui/state.svelte'
   import { loadAll } from './lib/data/store.svelte'
   import { onMount } from 'svelte'
@@ -84,6 +85,7 @@
 
 <WaypointEditor />
 <TrackEditor />
+<TrailPanel />
 <ImportDialog />
 <ExportDialog />
 <ConfirmHost />

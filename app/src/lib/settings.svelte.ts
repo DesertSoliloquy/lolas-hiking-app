@@ -11,6 +11,10 @@ export interface Settings {
   /** Test tool: replays a track as if it were live GPS. */
   simulator: boolean
   simSpeed: number
+  /** Show the US trails layer (downloads trail lines from the internet while on). */
+  showTrails: boolean
+  /** Which trails to show: '' for all, or one use letter (h hiking, b bicycle, r horse, m motorcycle, o off-road vehicle, s ski/snowshoe). */
+  trailUse: string
 }
 
 const KEY = 'lha.settings.v1'
@@ -22,6 +26,8 @@ const defaults: Settings = {
   pollSeconds: 30,
   simulator: false,
   simSpeed: 10,
+  showTrails: false,
+  trailUse: '',
 }
 
 function load(): Settings {

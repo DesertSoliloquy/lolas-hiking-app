@@ -85,7 +85,7 @@
     </dl>
     <ElevationProfile {points} />
     <p class="muted small">
-      {fmtDateTime(t.startedAt)} to {fmtDateTime(t.endedAt)} · {t.stats.pointCount.toLocaleString()} points
+      {#if t.startedAt}{fmtDateTime(t.startedAt)} to {fmtDateTime(t.endedAt)} · {/if}{t.stats.pointCount.toLocaleString()} points
     </p>
     <div class="row wrap">
       <button class="btn" onclick={() => show(false)}>Show on map</button>
