@@ -16,7 +16,7 @@
     let d = 0
     const out: { d: number; e: number }[] = []
     for (let i = 0; i < pts.length; i++) {
-      if (i) d += distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon)
+      if (i && !pts[i].seg) d += distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon)
       if (pts[i].ele != null) out.push({ d, e: pts[i].ele! })
     }
     return out

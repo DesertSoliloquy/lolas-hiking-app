@@ -11,6 +11,7 @@ const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 export const LAYER = {
   waypoints: 'lha-waypoints',
   waypointLabels: 'lha-waypoint-labels',
+  trackLabels: 'lha-track-labels',
   tracks: 'lha-tracks',
   trackCasing: 'lha-tracks-casing',
   measure: 'lha-measure',
@@ -44,6 +45,21 @@ export function addOverlays(map: MLMap): void {
     source: 'lha-tracks',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.5, 14, 4] },
+  })
+  // Track names along the line, once zoomed in far enough to read them.
+  map.addLayer({
+    id: LAYER.trackLabels,
+    type: 'symbol',
+    source: 'lha-tracks',
+    minzoom: 12,
+    layout: {
+      'symbol-placement': 'line',
+      'text-field': ['get', 'name'],
+      'text-font': ['Noto Sans Bold'],
+      'text-size': 12,
+      'symbol-spacing': 400,
+    },
+    paint: { 'text-color': ['get', 'color'], 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
   })
   map.addLayer({
     id: LAYER.recording,

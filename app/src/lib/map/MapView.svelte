@@ -81,6 +81,21 @@
       m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ui.mapMode === 'add' ? 'crosshair' : ''))
     }
 
+    // On a computer, hovering over a waypoint, track or trail shows its name.
+    // (On a phone, track names are written along the lines when zoomed in, and a tap opens it.)
+    if (matchMedia('(hover: hover)').matches) {
+      const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'lha-tip' })
+      m.on('mousemove', (e) => {
+        const layers = [LAYER.waypoints, LAYER.tracks, TRAIL_LAYER.line].filter((l) => m.getLayer(l))
+        const r = 6
+        const f = m.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers })[0]
+        const name = f ? String(f.properties.name || (f.layer.id === TRAIL_LAYER.line ? 'Unnamed trail' : '')) : ''
+        if (name) tip.setLngLat(e.lngLat).setText(name).addTo(m)
+        else tip.remove()
+      })
+      m.on('mouseout', () => tip.remove())
+    }
+
     m.on('error', (e: ErrorEvent) => {
       // Show only the first problem, and only before the map has drawn.
       if (!ready && !loadError) loadError = e.error?.message ?? 'The map could not load.'

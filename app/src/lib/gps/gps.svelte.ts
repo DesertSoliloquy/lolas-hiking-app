@@ -178,6 +178,13 @@ export function travelHeading(): number | null {
 }
 
 /** Stop and save. Returns the saved track id. */
+/** Throw away the track being recorded, without saving it. */
+export function abandonRecording(): void {
+  recorder.active = false
+  recorder.points = []
+  recorder.distance = 0
+}
+
 export async function stopRecording(endCaption = '', startCaption?: string, name = ''): Promise<string | null> {
   if (!recorder.active) return null
   recorder.active = false

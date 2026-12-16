@@ -5,9 +5,10 @@
   import { settings } from '../settings.svelte'
   import { openNewWaypoint, openTrack } from '../ui/editors.svelte'
   import Modal from '../ui/Modal.svelte'
+  import { confirmDialog } from '../ui/dialogs.svelte'
   import {
     AVERAGE_INTERVAL, averagedWaypoint, averaging, cancelAveraging, currentSpeed, gps, hereWaypoint,
-    recorder, startAveraging, startRecording, stopRecording, travelHeading,
+    recorder, startAveraging, startRecording, stopRecording, travelHeading, abandonRecording,
   } from '../gps/gps.svelte'
   import { bearing, compassPoint, distance } from '../geo/geo'
   import { fmtDistance, fmtDistanceBoth, fmtDuration, fmtSpeedBoth } from '../geo/format'
@@ -42,7 +43,26 @@
     if (id) openTrack(id)
   }
 
+  async function abandon() {
+    const ok = await confirmDialog({
+      title: 'Abandon this track?',
+      message: `The ${recorder.points.length.toLocaleString()} points recorded so far will be thrown away. This cannot be undone.`,
+      confirmLabel: 'Abandon track',
+      danger: true,
+    })
+    if (ok !== true) return
+    abandonRecording()
+    askStop = false
+    toast('Track abandoned.')
+  }
+
   let askAverage = $state(false)
+
+  // While recording, the red banner is at the top: move the map's zoom buttons below it.
+  $effect(() => {
+    document.body.classList.toggle('lha-recording', recorder.active)
+    return () => document.body.classList.remove('lha-recording')
+  })
   let avgCount = $state(24)
 
   // Use the averaged result as soon as it is ready.
@@ -131,6 +151,7 @@
     <label class="field">Start caption <input bind:value={caption} /></label>
     <label class="field">End caption <input bind:value={endCaption} placeholder="e.g. Back at the car" /></label>
     {#snippet footer()}
+      <button class="btn danger" onclick={abandon} style="margin-right:auto" data-testid="abandon-track">Abandon track</button>
       <button class="btn" onclick={() => (askStop = false)}>Keep recording</button>
       <button class="btn primary" onclick={finish} data-testid="stop-go">Stop and save</button>
     {/snippet}

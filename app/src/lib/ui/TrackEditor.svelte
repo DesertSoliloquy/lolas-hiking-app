@@ -9,9 +9,10 @@
   import type { TrackPoint } from '../data/types'
   import { settings } from '../settings.svelte'
   import { fmtDateTime, fmtDistance, fmtDuration, fmtElevation } from '../geo/format'
+  import { fillElevations, tilesNeeded } from '../geo/elevation'
 
   const t = $derived(editors.track)
-  let points: TrackPoint[] = $state([])
+  let points: TrackPoint[] = $state.raw([]) // raw: a track can have millions of points
   $effect(() => {
     const id = t?.id
     if (id) getTrackPoints(id).then((p) => (points = p))
@@ -56,6 +57,41 @@
     openExport(t.name, async () => ({ title: snap.name, categories: data.categories, waypoints: [], tracks: [{ track: snap, points: await getTrackPoints(snap.id) }] }))
   }
 
+  // 2D to 3D: fill in missing heights from the terrain tiles (uses the internet, so ask first).
+  const missing = $derived(points.reduce((n, p) => n + (p.ele == null ? 1 : 0), 0))
+  let eleBusy = $state('')
+  let eleStop: AbortController | null = null
+  async function addElevations() {
+    if (!t) return
+    const tiles = tilesNeeded(points)
+    const ok = await confirmDialog({
+      title: 'Add elevations?',
+      message: `${missing.toLocaleString()} points have no elevation. The app will download about ${tiles.toLocaleString()} terrain tiles (about ${Math.max(1, Math.round(tiles * 0.1))} MB) from the internet to look them up. Heights are accurate to about 10 to 30 m.`,
+      confirmLabel: 'Download and add',
+    })
+    if (ok !== true) return
+    const id = t.id
+    const copy = points.map((p) => ({ ...p }))
+    eleStop = new AbortController()
+    try {
+      eleBusy = 'Starting…'
+      const n = await fillElevations(copy, (d, total) => (eleBusy = `${Math.round((d / Math.max(1, total)) * 100)}% done`), eleStop.signal)
+      eleBusy = 'Saving…'
+      const track = data.tracks.find((x) => x.id === id)
+      const saved = track ? await saveTrack(track, copy) : null
+      if (editors.track?.id === id) {
+        points = copy
+        if (saved) editors.track.stats = saved.stats
+      }
+      toast(`Added elevations to ${n.toLocaleString()} points.`)
+    } catch (e) {
+      toast((e as Error).message)
+    } finally {
+      eleBusy = ''
+      eleStop = null
+    }
+  }
+
   const avgSpeed = $derived(t && t.stats.duration ? t.stats.distance / (t.stats.duration / 1000) : null)
 </script>
 
@@ -84,6 +120,16 @@
       <div><dt>High / low</dt><dd>{fmtElevation(t.stats.maxEle, settings.units)} / {fmtElevation(t.stats.minEle, settings.units)}</dd></div>
     </dl>
     <ElevationProfile {points} />
+    {#if missing > 0}
+      <p class="muted small">
+        {missing === points.length ? 'This track has no elevations (2D).' : `${missing.toLocaleString()} points have no elevation.`}
+        {#if eleBusy}
+          {eleBusy} <button class="btn small" onclick={() => eleStop?.abort()}>Stop</button>
+        {:else}
+          <button class="btn small" onclick={addElevations} data-testid="add-elevations">Add elevations from terrain</button>
+        {/if}
+      </p>
+    {/if}
     <p class="muted small">
       {#if t.startedAt}{fmtDateTime(t.startedAt)} to {fmtDateTime(t.endedAt)} · {/if}{t.stats.pointCount.toLocaleString()} points
     </p>
