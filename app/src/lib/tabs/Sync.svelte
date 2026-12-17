@@ -47,8 +47,8 @@
     run(async () => {
       const r = await syncNow()
       const bits = [`${r.sent} changes sent`, `${r.received} received`]
-      if (r.tracksUp) bits.push(`${r.tracksUp} tracks uploaded`)
-      if (r.tracksDown) bits.push(`${r.tracksDown} tracks downloaded`)
+      if (r.tracksUp) bits.push(`${r.tracksUp} ${r.tracksUp === 1 ? 'track' : 'tracks'} uploaded`)
+      if (r.tracksDown) bits.push(`${r.tracksDown} ${r.tracksDown === 1 ? 'track' : 'tracks'} downloaded`)
       note = `Sync finished: ${bits.join(', ')}.`
       if (r.problems.length) error = `Some tracks did not sync: ${r.problems.join(' ')}`
     })

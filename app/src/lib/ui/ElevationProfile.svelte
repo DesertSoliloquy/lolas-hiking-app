@@ -1,7 +1,7 @@
 <script lang="ts">
   // Elevation against distance, drawn as a simple filled line.
   import type { TrackPoint } from '../data/types'
-  import { distance, simplifyToLimit } from '../geo/geo'
+  import { distance, pathLength, simplifyToLimit } from '../geo/geo'
   import { fmtDistance, fmtElevation } from '../geo/format'
   import { settings } from '../settings.svelte'
 
@@ -19,14 +19,22 @@
       if (i && !pts[i].seg) d += distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon)
       if (pts[i].ele != null) out.push({ d, e: pts[i].ele! })
     }
+    // Simplifying cuts corners, so stretch the distances to the real length of the track.
+    const real = pathLength(points)
+    const scale = d > 0 && real > 0 ? real / d : 1
+    for (const o of out) o.d *= scale
     return out
   })
 
   const geom = $derived.by(() => {
     if (series.length < 2) return null
     const maxD = series[series.length - 1].d || 1
-    let lo = Math.min(...series.map((s) => s.e))
-    let hi = Math.max(...series.map((s) => s.e))
+    let lo = Infinity
+    let hi = -Infinity
+    for (const s of series) {
+      lo = Math.min(lo, s.e)
+      hi = Math.max(hi, s.e)
+    }
     if (hi - lo < 20) {
       lo -= 10
       hi += 10

@@ -369,11 +369,11 @@ export function parseKML(text: string): ImportResult {
       const piece = parseCoords(byTag(ls, 'coordinates')[0]?.textContent ?? '')
       if (piece.length < 2) continue
       if (points.length) piece[0].seg = true
-      points.push(...piece)
+      for (const p of piece) points.push(p) // not push(...piece): huge tracks overflow the call stack
     }
     if (points.length >= 2) res.tracks.push({ name, notes, points, color, category: folder })
   }
-  return res
+  return zeroHeightsToNone(res)
 }
 
 export function parseKMZ(bytes: Uint8Array): ImportResult {
@@ -457,12 +457,12 @@ export function parseGeoJSON(text: string): ImportResult {
         const piece = toPts(line)
         if (piece.length < 2) continue
         if (points.length) piece[0].seg = true
-        points.push(...piece)
+        for (const p of piece) points.push(p) // not push(...piece): huge tracks overflow the call stack
       }
       if (points.length >= 2) res.tracks.push({ name, notes, points, color, category })
     }
   }
-  return res
+  return zeroHeightsToNone(res)
 }
 
 // ---------------------------------------------------------------- CSV (waypoints)
@@ -604,4 +604,17 @@ function geoLine(points: TrackPoint[]) {
   return pieces.length > 1
     ? { type: 'MultiLineString' as const, coordinates: pieces.map((piece) => piece.map(coord)) }
     : { type: 'LineString' as const, coordinates: points.map(coord) }
+}
+
+/**
+ * Google Earth writes an altitude of 0 on lines drawn "clamped to ground". A track whose
+ * heights are all 0 really has no heights (2D), so mark them as missing; the track
+ * editor then offers "Add elevations from terrain".
+ */
+function zeroHeightsToNone(res: ImportResult): ImportResult {
+  for (const t of res.tracks) {
+    if (t.points.every((p) => p.ele == null || p.ele === 0)) for (const p of t.points) p.ele = null
+  }
+  for (const w of res.waypoints) if (w.ele === 0) w.ele = null
+  return res
 }
