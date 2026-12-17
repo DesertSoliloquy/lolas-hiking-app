@@ -52,7 +52,14 @@ jobs:
           LHA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           LHA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          # Spaces or line breaks picked up while pasting the secret are removed first.
+          printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/release.jks" || {
+            echo "::error::The ANDROID_KEYSTORE_BASE64 secret is not valid. Paste the whole text of ANDROID_KEYSTORE_BASE64.txt again."; exit 1; }
+          LHA_KEYSTORE_PASSWORD="$(printf '%s' "$LHA_KEYSTORE_PASSWORD" | tr -d '\r\n')"
+          LHA_KEY_ALIAS="$(printf '%s' "$LHA_KEY_ALIAS" | tr -d ' \r\n')"
+          export LHA_KEYSTORE_PASSWORD LHA_KEY_ALIAS
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$LHA_KEYSTORE_PASSWORD" -alias "$LHA_KEY_ALIAS" > /dev/null || {
+            echo "::error::The key and its password or alias do not match. Check ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS (lolas)."; exit 1; }
           export LHA_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/lolas-hiking-app.apk"
