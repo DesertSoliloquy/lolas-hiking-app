@@ -2,6 +2,7 @@
 // Used when a waypoint is placed by hand (there is no GPS height then).
 
 import { DEM_TILE_URL } from '../config'
+import { canUseInternet } from '../settings.svelte'
 
 const Z = 12 // about 30 m per pixel in the US: plenty for a waypoint
 const cache = new Map<string, Promise<ImageData | null>>()
@@ -32,6 +33,7 @@ async function loadTile(z: number, x: number, y: number): Promise<ImageData | nu
 
 /** Elevation in metres, or null if the tile cannot be fetched (no signal). */
 export async function terrainElevation(lat: number, lon: number): Promise<number | null> {
+  if (!canUseInternet()) return null // phone app offline: no terrain tiles
   const { tx, ty, px, py } = tileFor(lat, lon, Z)
   const key = `${Z}/${tx}/${ty}`
   let p = cache.get(key)
@@ -82,6 +84,7 @@ export async function fillElevations(
   onProgress?: (done: number, total: number) => void,
   signal?: AbortSignal,
 ): Promise<number> {
+  if (!canUseInternet()) throw new Error('The app is offline. Turn on "Online" on the map first.')
   const todo = points.filter((p) => p.ele == null)
   let misses = 0
   let filled = 0

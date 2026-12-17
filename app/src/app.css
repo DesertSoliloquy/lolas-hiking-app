@@ -33,6 +33,9 @@ a { color: var(--accent); }
   flex-direction: column;
   height: 100%;
   height: 100dvh;
+  /* Phones that draw the app under the status bar and gesture bar: keep clear of them. */
+  padding-top: env(safe-area-inset-top, 0);
+  padding-bottom: env(safe-area-inset-bottom, 0);
 }
 main {
   position: relative;

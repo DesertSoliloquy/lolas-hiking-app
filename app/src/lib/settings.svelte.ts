@@ -1,4 +1,5 @@
 // User settings, saved in this browser (localStorage). Nothing is sent anywhere.
+import { isNative } from './platform'
 
 export type Units = 'imperial' | 'metric'
 
@@ -17,6 +18,13 @@ export interface Settings {
   trailUse: string
   /** The sync server's address (milestone 4). Anyone can run their own. */
   syncUrl: string
+  /**
+   * Phone apps only: may the app use the internet (map tiles, terrain, trails)?
+   * Off by default, so the app never connects on its own. The website is always online.
+   */
+  online: boolean
+  /** Phone apps only: GPS was on when the app was last closed. */
+  deviceGps: boolean
 }
 
 const KEY = 'lha.settings.v1'
@@ -31,6 +39,8 @@ const defaults: Settings = {
   showTrails: false,
   trailUse: '',
   syncUrl: 'https://wherethefuckarewe.com/api/',
+  online: !isNative,
+  deviceGps: false,
 }
 
 function load(): Settings {
@@ -41,6 +51,11 @@ function load(): Settings {
     // Damaged or blocked storage: fall back to the defaults.
   }
   return { ...defaults }
+}
+
+/** May the app fetch map tiles, terrain or trails right now? */
+export function canUseInternet(): boolean {
+  return !isNative || settings.online
 }
 
 export const settings: Settings = $state(load())

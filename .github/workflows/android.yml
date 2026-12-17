@@ -1,0 +1,77 @@
+# Builds the Android app (APK) and puts it on the "Android app" release for download.
+# Runs on every change to the app, or by hand: Actions > "Android app" > Run workflow.
+# Signing: the secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS
+# (Settings > Secrets and variables > Actions). Without them a test build is made instead,
+# and each test build has to be uninstalled before the next one installs.
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Version numbers
+        run: |
+          echo "LHA_VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "LHA_VERSION_NAME=$(node -p "require('./package.json').version")-${{ github.run_number }}" >> "$GITHUB_ENV"
+      - name: Signed build
+        if: env.HAS_KEY == 'true'
+        working-directory: app/android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          LHA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          LHA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          export LHA_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/lolas-hiking-app.apk"
+          rm "$RUNNER_TEMP/release.jks"
+      - name: Test build (no signing key yet)
+        if: env.HAS_KEY != 'true'
+        working-directory: app/android
+        run: |
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/lolas-hiking-app.apk"
+      - name: Put it on the "Android app" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la "$RUNNER_TEMP/lolas-hiking-app.apk"
+          NOTES="Version $LHA_VERSION_NAME. Open this page on the phone, tap lolas-hiking-app.apk, then Install. See ANDROID.md for help."
+          if gh release view android >/dev/null 2>&1; then
+            gh release upload android "$RUNNER_TEMP/lolas-hiking-app.apk" --clobber
+            gh release edit android --notes "$NOTES"
+          else
+            gh release create android "$RUNNER_TEMP/lolas-hiking-app.apk" --title "Android app" --latest=false --notes "$NOTES"
+          fi

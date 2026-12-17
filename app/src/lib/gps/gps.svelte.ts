@@ -1,7 +1,7 @@
 // Position, recording and waypoint averaging.
-// On the website the only position source is the GPS SIMULATOR, which replays a saved
-// track as if you were walking it. The website never asks the browser for your location.
-// The phone apps (milestones 5 and 6) plug real GPS into the same functions.
+// Two position sources feed the same functions:
+//  - the GPS SIMULATOR, which replays a saved track as if you were walking it (website and apps);
+//  - the phone's own GPS (phone apps only). The website never asks for your location.
 
 import { settings } from '../settings.svelte'
 import { averageReadings, distance, headingFromRecent, type AverageResult, type Reading } from '../geo/geo'
@@ -17,7 +17,9 @@ export interface Fix {
 }
 
 export const gps = $state({
-  source: 'none' as 'none' | 'simulator',
+  source: 'none' as 'none' | 'simulator' | 'device',
+  /** Phone GPS: waiting for the first fix, or a problem to show. */
+  deviceStatus: '' as string,
   fix: null as Fix | null,
   /** Current time on the GPS clock (simulated time while simulating). */
   now: Date.now(),
@@ -87,6 +89,7 @@ const TICK_MS = 250
 
 export function startSimulator(points: TrackPoint[], name: string): void {
   stopSimulator()
+  void stopDeviceGps()
   if (points.length < 2) return
   simPath = points
   const haveTimes = points.every((p) => p.time != null) && points[points.length - 1].time! > points[0].time!
@@ -111,6 +114,7 @@ export function startSimulator(points: TrackPoint[], name: string): void {
 export function stopSimulator(): void {
   clearInterval(simTimer)
   simTimer = undefined
+  if (gps.source !== 'simulator') return
   if (recorder.active) stopRecording()
   cancelAveraging()
   gps.source = 'none'
@@ -226,7 +230,7 @@ export function startAveraging(count: number): void {
   averaging.target = Math.max(2, Math.round(count))
   averaging.readings = []
   averaging.result = null
-  nextReadingAt = simElapsed
+  nextReadingAt = clock()
 }
 
 export function cancelAveraging(): void {
@@ -235,10 +239,10 @@ export function cancelAveraging(): void {
 }
 
 function averagingTick(): void {
-  if (!averaging.active || simElapsed < nextReadingAt) return
-  const f = sample()
+  if (!averaging.active || clock() < nextReadingAt) return
+  const f = latest()
   if (!f) return
-  nextReadingAt = simElapsed + AVERAGE_INTERVAL
+  nextReadingAt = clock() + AVERAGE_INTERVAL
   averaging.readings.push({ lat: f.lat, lon: f.lon, ele: f.ele, accuracy: f.accuracy })
   if (averaging.readings.length >= averaging.target) {
     averaging.result = averageReadings($state.snapshot(averaging.readings) as Reading[])
@@ -264,4 +268,119 @@ export function hereWaypoint(): Waypoint | null {
   const f = gps.fix
   if (!f) return null
   return blankWaypoint(f.lat, f.lon, { ele: f.ele, eleSource: 'gps', accuracy: f.accuracy, readings: 1, time: f.time })
+}
+
+// ---------------------------------------------------------------- the phone's GPS
+
+/** Seconds on the GPS clock: simulated time while simulating, real time otherwise. */
+function clock(): number {
+  return gps.source === 'simulator' ? simElapsed : Date.now() / 1000
+}
+
+/** A fresh reading from whichever source is on. */
+function latest(): Fix | null {
+  if (gps.source === 'simulator') return sample()
+  if (gps.source === 'device' && deviceFix && Date.now() - deviceFix.time < 60_000) return { ...deviceFix }
+  return null
+}
+
+let deviceFix: Fix | null = null
+let watcherId: string | null = null
+let deviceTimer: ReturnType<typeof setInterval> | undefined
+let lastDevicePoll = 0
+
+interface BgLocation {
+  latitude: number
+  longitude: number
+  accuracy: number
+  altitude: number | null
+  time: number | null
+}
+interface BgPlugin {
+  addWatcher(
+    o: { backgroundMessage?: string; backgroundTitle?: string; requestPermissions?: boolean; stale?: boolean; distanceFilter?: number },
+    cb: (loc?: BgLocation, err?: { code?: string; message?: string }) => void,
+  ): Promise<string>
+  removeWatcher(o: { id: string }): Promise<void>
+  openSettings(): Promise<void>
+}
+
+async function plugin(): Promise<BgPlugin> {
+  const { registerPlugin } = await import('@capacitor/core')
+  return registerPlugin<BgPlugin>('BackgroundGeolocation')
+}
+
+/**
+ * Turn on the phone's GPS. Android shows a notification while it is on, so it keeps
+ * working with the screen off. Readings go to the map at once; a track point is
+ * recorded every settings.pollSeconds.
+ */
+export async function startDeviceGps(): Promise<void> {
+  stopSimulator()
+  if (watcherId) return
+  gps.source = 'device'
+  gps.deviceStatus = 'Waiting for the first GPS reading…'
+  const bg = await plugin()
+  watcherId = await bg.addWatcher(
+    {
+      backgroundTitle: "Lola's Hiking App is using GPS",
+      backgroundMessage: 'Turn GPS off in the app to stop.',
+      requestPermissions: true,
+      stale: false,
+      distanceFilter: 0,
+    },
+    (loc, err) => {
+      if (err) {
+        gps.deviceStatus =
+          err.code === 'NOT_AUTHORIZED'
+            ? 'The app does not have permission to use your location. Allow it in the phone settings.'
+            : `GPS problem: ${err.message ?? err.code}`
+        return
+      }
+      if (!loc) return
+      gps.deviceStatus = ''
+      deviceFix = {
+        lat: loc.latitude,
+        lon: loc.longitude,
+        ele: loc.altitude ?? null,
+        accuracy: Math.round(loc.accuracy * 10) / 10,
+        time: loc.time ?? Date.now(),
+      }
+      gps.fix = { ...deviceFix } // the map shows every reading
+    },
+  )
+  lastDevicePoll = 0
+  deviceTimer = setInterval(deviceTick, 1000)
+}
+
+function deviceTick(): void {
+  gps.now = Date.now()
+  const poll = settings.pollSeconds
+  if (recorder.active && poll > 0 && deviceFix && gps.now - lastDevicePoll >= poll * 1000) {
+    lastDevicePoll = gps.now
+    const f = latest()
+    if (f) onFix(f)
+  }
+  averagingTick()
+}
+
+export async function stopDeviceGps(): Promise<void> {
+  if (gps.source !== 'device' && !watcherId) return
+  clearInterval(deviceTimer)
+  deviceTimer = undefined
+  if (recorder.active) await stopRecording()
+  cancelAveraging()
+  const id = watcherId
+  watcherId = null
+  deviceFix = null
+  if (id) await (await plugin()).removeWatcher({ id })
+  if (gps.source === 'device') {
+    gps.source = 'none'
+    gps.fix = null
+  }
+  gps.deviceStatus = ''
+}
+
+export async function openLocationSettings(): Promise<void> {
+  await (await plugin()).openSettings()
 }

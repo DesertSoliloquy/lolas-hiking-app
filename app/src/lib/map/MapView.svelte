@@ -5,8 +5,8 @@
   import type { Map as MLMap, ErrorEvent } from 'maplibre-gl'
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_STYLE_URL } from '../config'
-  import { settings } from '../settings.svelte'
+  import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_STYLE_URL, offlineStyle } from '../config'
+  import { canUseInternet, settings } from '../settings.svelte'
   import { addTerrain, setContoursVisible, setContourUnits, setHillshadeVisible } from './terrain'
   import { addOverlays, LAYER, setMeasure, setPosition, setRecording, setTracks, setWaypoints } from './overlays'
   import MapTools from './MapTools.svelte'
@@ -46,7 +46,8 @@
     const view = savedView()
     const m = new maplibregl.Map({
       container,
-      style: MAP_STYLE_URL,
+      // Offline (phone apps): a plain background, so the map makes no internet requests.
+      style: canUseInternet() ? MAP_STYLE_URL : offlineStyle(),
       center: view.center,
       zoom: view.zoom,
       bearing: view.bearing ?? 0,
@@ -60,11 +61,13 @@
     m.addControl(scale, 'bottom-left')
 
     m.on('load', () => {
-      addTerrain(m, settings.units)
-      setContoursVisible(m, settings.showContours)
-      setHillshadeVisible(m, settings.showHillshade)
+      if (canUseInternet()) {
+        addTerrain(m, settings.units)
+        setContoursVisible(m, settings.showContours)
+        setHillshadeVisible(m, settings.showHillshade)
+      }
       addOverlays(m)
-      showTrailsLayer(m, settings.showTrails)
+      showTrailsLayer(m, settings.showTrails && canUseInternet())
       ready = true
     })
 
@@ -122,7 +125,7 @@
   // React to settings changes.
   $effect(() => {
     const units = settings.units
-    if (!map || !ready || units === builtUnits) return
+    if (!map || !ready || units === builtUnits || !canUseInternet()) return
     builtUnits = units
     setContourUnits(map, units)
     setContoursVisible(map, settings.showContours)
@@ -176,7 +179,7 @@
   // US trails: add or remove the layer, and keep its filters in step.
   $effect(() => {
     const on = settings.showTrails
-    if (map && ready) showTrailsLayer(map, on)
+    if (map && ready) showTrailsLayer(map, on && canUseInternet())
   })
   $effect(() => {
     const on = settings.showTrails
@@ -224,6 +227,17 @@
   $effect(() => {
     const f = gps.fix
     if (map && ready) setPosition(map, f)
+  })
+
+  // Phone GPS: move the map to you when the first reading arrives.
+  let centeredOnGps = false
+  $effect(() => {
+    const f = gps.fix
+    if (gps.source !== 'device') centeredOnGps = false
+    else if (f && map && !centeredOnGps) {
+      centeredOnGps = true
+      map.flyTo({ center: [f.lon, f.lat], zoom: Math.max(map.getZoom(), 14) })
+    }
   })
 
   $effect(() => {

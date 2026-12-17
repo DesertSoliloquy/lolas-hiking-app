@@ -75,7 +75,7 @@
   async function backup() {
     const all = await dumpAll()
     const { downloadFile } = await import('../ui/dialogs.svelte')
-    downloadFile(JSON.stringify({ app: "Lola's Hiking App", version: 1, exportedAt: new Date().toISOString(), ...all }), 'application/json', `lolas-hiking-backup-${new Date().toISOString().slice(0, 10)}.json`)
+    void downloadFile(JSON.stringify({ app: "Lola's Hiking App", version: 1, exportedAt: new Date().toISOString(), ...all }), 'application/json', `lolas-hiking-backup-${new Date().toISOString().slice(0, 10)}.json`)
     toast('Backup saved.')
   }
 </script>

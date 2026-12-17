@@ -18,7 +18,7 @@
         return
       }
       const out = exportBundle(bundle, format)
-      downloadFile(out.data, out.mime, fileName(req.title, out.ext))
+      await downloadFile(out.data, out.mime, fileName(req.title, out.ext))
       toast(`Saved ${fileName(req.title, out.ext)}`)
       dialogs.exportReq = null
     } catch (e) {

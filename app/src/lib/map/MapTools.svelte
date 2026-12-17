@@ -2,16 +2,60 @@
   // Buttons and live panels floating over the map.
   import { ui, toast } from '../ui/state.svelte'
   import { data } from '../data/store.svelte'
-  import { settings } from '../settings.svelte'
+  import { settings, saveSettings } from '../settings.svelte'
+  import { isNative } from '../platform'
   import { openNewWaypoint, openTrack } from '../ui/editors.svelte'
   import Modal from '../ui/Modal.svelte'
   import { confirmDialog } from '../ui/dialogs.svelte'
   import {
     AVERAGE_INTERVAL, averagedWaypoint, averaging, cancelAveraging, currentSpeed, gps, hereWaypoint,
     recorder, startAveraging, startRecording, stopRecording, travelHeading, abandonRecording,
+    startDeviceGps, stopDeviceGps, openLocationSettings,
   } from '../gps/gps.svelte'
   import { bearing, compassPoint, distance } from '../geo/geo'
   import { fmtDistance, fmtDistanceBoth, fmtDuration, fmtSpeedBoth } from '../geo/format'
+
+  // ----- phone apps: GPS and Online switches -----
+  async function toggleGps() {
+    if (gps.source === 'device') {
+      if (recorder.active) {
+        const ok = await confirmDialog({ title: 'Turn GPS off?', message: 'The track being recorded will be stopped and saved.', confirmLabel: 'Turn off' })
+        if (ok !== true) return
+      }
+      await stopDeviceGps()
+      settings.deviceGps = false
+    } else {
+      settings.deviceGps = true
+      await startDeviceGps()
+    }
+    saveSettings()
+  }
+
+  async function toggleOnline() {
+    const goingOnline = !settings.online
+    const ok = await confirmDialog(
+      goingOnline
+        ? {
+            title: 'Go online?',
+            message: 'The app will download map pictures, terrain and trails from the internet as you move the map. This uses mobile data when you are not on Wi-Fi. Nothing about you is sent.',
+            confirmLabel: 'Go online',
+          }
+        : { title: 'Go offline?', message: 'The app will stop using the internet. You will see your own waypoints and tracks on a plain background.', confirmLabel: 'Go offline' },
+    )
+    if (ok !== true) return
+    settings.online = goingOnline
+    saveSettings()
+    if (recorder.active) {
+      toast(goingOnline ? 'Online. The map changes after this track is saved.' : 'Offline. The map changes after this track is saved.')
+      return
+    }
+    location.reload() // the map is rebuilt with or without internet sources
+  }
+
+  // Turn the phone's GPS back on if it was on when the app was closed.
+  $effect(() => {
+    if (isNative && settings.deviceGps && gps.source === 'none') void startDeviceGps()
+  })
 
   const measured = $derived.by(() => {
     if (ui.measure.length !== 2) return null
@@ -81,6 +125,10 @@
 <div class="tools" class:recording={recorder.active}>
   <button class="tool" class:on={ui.mapMode === 'add'} onclick={() => setMode('add')} data-testid="add-waypoint">＋ Waypoint</button>
   <button class="tool" class:on={ui.mapMode === 'measure'} onclick={() => setMode('measure')} data-testid="measure">⇔ Measure</button>
+  {#if isNative}
+    <button class="tool" class:on={gps.source === 'device'} onclick={toggleGps} data-testid="gps-toggle">◉ GPS {gps.source === 'device' ? 'on' : 'off'}</button>
+    <button class="tool" class:on={settings.online} onclick={toggleOnline} data-testid="online-toggle">{settings.online ? '☁ Online' : '⨯ Offline'}</button>
+  {/if}
   {#if ui.soloTrack}
     <button class="tool" onclick={() => (ui.soloTrack = null)}>Show all tracks</button>
   {/if}
@@ -125,6 +173,16 @@
       <div><span>Elapsed</span><strong>{fmtDuration(gps.now - recorder.startedAt)}</strong></div>
       <div><span>Now</span><strong>{new Date(gps.now).toLocaleTimeString()}</strong></div>
       <div><span>Heading</span><strong>{heading == null || heading === 0 && recorder.points.length < 2 ? '—' : `${Math.round(heading)}° ${compassPoint(heading)}`}</strong></div>
+    </div>
+  {/if}
+  {#if gps.source === 'device'}
+    <div class="panel small muted" data-testid="device-gps">
+      {#if gps.deviceStatus}
+        {gps.deviceStatus}
+        {#if gps.deviceStatus.includes('permission')}<button class="btn small" onclick={openLocationSettings}>Open settings</button>{/if}
+      {:else}
+        Phone GPS{#if gps.fix} · ±{fmtDistance(gps.fix.accuracy, settings.units)}{/if} · {settings.pollSeconds ? `track point every ${settings.pollSeconds} s` : 'track points off'}
+      {/if}
     </div>
   {/if}
   {#if gps.source === 'simulator'}
