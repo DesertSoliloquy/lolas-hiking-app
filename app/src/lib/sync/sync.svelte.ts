@@ -89,6 +89,9 @@ async function withBusy<T>(label: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Give the screen a moment to show the new status before a long step. */
+const paint = () => new Promise((r) => setTimeout(r, 30))
+
 // ---------- account ----------
 
 export function register(email: string, password: string) {
@@ -208,6 +211,7 @@ export async function syncNow(): Promise<SyncResult> {
       const pts = await getTrackPoints(t.id)
       if (!pts.length) continue
       account.busy = `Uploading "${t.name}" (${pts.length.toLocaleString()} points)…`
+      await paint()
       try {
         await call('putpoints', undefined, `&id=${t.id}&updated=${at}`, await gzip(JSON.stringify(pts)))
         sent[t.id] = at
@@ -223,6 +227,7 @@ export async function syncNow(): Promise<SyncResult> {
       const t = await getTrackRow(id)
       if (!t || t.deletedAt != null || (t.pointsAt ?? 0) >= at) continue
       account.busy = `Downloading "${t.name}"…`
+      await paint()
       try {
         const res = await fetch(url('getpoints', `&id=${id}`), {
           headers: { Authorization: `Bearer ${account.saved!.token}` },

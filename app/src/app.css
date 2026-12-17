@@ -187,3 +187,23 @@ body.lha-recording .maplibregl-ctrl-top-right {
 .lha-tip {
   pointer-events: none;
 }
+
+/* A small turning circle that says "still working". It turns with transform only, so it
+   keeps turning even while the page is busy reading or saving a huge file. */
+.spin {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.4em;
+  vertical-align: -0.15em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: lha-spin 0.8s linear infinite;
+  will-change: transform;
+}
+@keyframes lha-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

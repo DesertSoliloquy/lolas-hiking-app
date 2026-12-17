@@ -83,7 +83,7 @@
         Last synced: {account.saved.lastSync ? fmtDateTime(account.saved.lastSync) : 'never'}
       </p>
       <div class="row wrap">
-        <button class="btn primary" onclick={doSync} disabled={!!account.busy} data-testid="sync-now">{account.busy || 'Sync now'}</button>
+        <button class="btn primary" onclick={doSync} disabled={!!account.busy} data-testid="sync-now">{#if account.busy}<span class="spin"></span>{account.busy}{:else}Sync now{/if}</button>
         <button class="btn" onclick={() => run(signOut)} disabled={!!account.busy}>Sign out</button>
       </div>
     </div>
@@ -99,7 +99,7 @@
         <input type="password" bind:value={password} autocomplete={mode === 'signup' ? 'new-password' : 'current-password'} minlength={mode === 'signup' ? 10 : undefined} required data-testid="sync-password" />
       </label>
       <div class="row wrap">
-        <button class="btn primary" disabled={!!account.busy} data-testid="sync-submit">{account.busy || (mode === 'signup' ? 'Create account' : 'Sign in')}</button>
+        <button class="btn primary" disabled={!!account.busy} data-testid="sync-submit">{#if account.busy}<span class="spin"></span>{account.busy}{:else}{mode === 'signup' ? 'Create account' : 'Sign in'}{/if}</button>
         {#if mode === 'signin'}
           <button type="button" class="btn" disabled={!email.trim() || !!account.busy} onclick={() => run(async () => (note = (await forgotPassword(email.trim())).message))}>Forgot password</button>
         {/if}

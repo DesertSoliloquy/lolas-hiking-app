@@ -39,7 +39,7 @@
     </fieldset>
     {#snippet footer()}
       <button class="btn" onclick={() => (dialogs.exportReq = null)}>Cancel</button>
-      <button class="btn primary" onclick={go} disabled={busy} data-testid="export-go">{busy ? 'Saving…' : 'Save file'}</button>
+      <button class="btn primary" onclick={go} disabled={busy} data-testid="export-go">{#if busy}<span class="spin"></span>Saving…{:else}Save file{/if}</button>
     {/snippet}
   </Modal>
 {/if}

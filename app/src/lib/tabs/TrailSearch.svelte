@@ -70,7 +70,7 @@
   {/if}
   {#if trails.error}<p class="notice">{trails.error}</p>{/if}
   {#if searchError}<p class="notice">{searchError}</p>{/if}
-  {#if searching}<p class="muted">Searching…</p>{/if}
+  {#if searching}<p class="muted"><span class="spin"></span>Searching…</p>{/if}
   {#if query.trim().length >= 2 && !searching && !results.length && !searchError}<p class="muted">No trails found.</p>{/if}
   <ul class="items">
     {#each results as t (t.id)}

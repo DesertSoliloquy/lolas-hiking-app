@@ -76,7 +76,7 @@
         {#if saved}
           <button class="btn primary" onclick={() => { const id = saved.id; ui.openTrail = null; openTrack(id) }} data-testid="trail-open-track">Saved: open it</button>
         {:else}
-          <button class="btn primary" onclick={download} disabled={!!busy} data-testid="trail-download">{busy || 'Save on this device'}</button>
+          <button class="btn primary" onclick={download} disabled={!!busy} data-testid="trail-download">{#if busy}<span class="spin"></span>{busy}{:else}Save on this device{/if}</button>
         {/if}
       {/if}
     {/snippet}

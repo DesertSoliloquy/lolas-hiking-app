@@ -124,7 +124,7 @@
       <p class="muted small">
         {missing === points.length ? 'This track has no elevations (2D).' : `${missing.toLocaleString()} points have no elevation.`}
         {#if eleBusy}
-          {eleBusy} <button class="btn small" onclick={() => eleStop?.abort()}>Stop</button>
+          <span class="spin"></span>{eleBusy} <button class="btn small" onclick={() => eleStop?.abort()}>Stop</button>
         {:else}
           <button class="btn small" onclick={addElevations} data-testid="add-elevations">Add elevations from terrain</button>
         {/if}

@@ -22,7 +22,9 @@
     error = ''
     parsing = true
     newName = f.name.replace(/\.[^.]+$/, '')
-    parseFile(f)
+    // Let the spinner appear before the (possibly long) reading starts.
+    new Promise((r) => setTimeout(r, 50))
+      .then(() => parseFile(f))
       .then((r) => {
         result = r
         target = fileCategories(r).length ? 'file' : 'new'
@@ -45,6 +47,7 @@
     if (!result) return
     saving = true
     progress = 0
+    await new Promise((r) => setTimeout(r, 30)) // show the spinner before the work starts
     try {
       // Work out the category for each item.
       const catIds = new Map<string, string>()
@@ -114,7 +117,7 @@
   <Modal title="Import file" onclose={close}>
     <p class="muted">{dialogs.importFile.name}</p>
     {#if parsing}
-      <p>Reading the file…</p>
+      <p data-testid="busy"><span class="spin"></span>Reading the file… Big files can take a minute.</p>
     {:else if error}
       <p class="error" role="alert">{error}</p>
     {:else if result}
@@ -147,7 +150,7 @@
         class="btn primary"
         onclick={doImport}
         disabled={!result || saving || !(result.waypoints.length + result.tracks.length)}
-        data-testid="import-go">{saving ? 'Importing…' : 'Import'}</button
+        data-testid="import-go">{#if saving}<span class="spin"></span>Importing…{:else}Import{/if}</button
       >
     {/snippet}
   </Modal>
