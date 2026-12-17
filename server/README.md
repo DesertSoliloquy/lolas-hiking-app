@@ -73,6 +73,23 @@ Then open `https://wherethefuckarewe.com/api/`. It should show
 2. Open the email, which may be in spam, and click the link.
 3. Back on the Sync tab, sign in and tap **Sync now**.
 
+## 9. Put the website on your domain (optional)
+
+The website on GitHub Pages works with your server. To also serve it from
+`https://wherethefuckarewe.com`, upload the **built** website. The files in the `app` folder on
+GitHub are the source code. Browsers can't run them directly, and you'll see a blank page and an error
+about `main.ts`.
+
+1. On GitHub, open **Releases** (right side of the repository page), then **Website files**, and
+   download `website.zip`. It's rebuilt every time the app changes.
+2. In cPanel > **File Manager** > `public_html`, delete any app files you uploaded before
+   (`index.html`, `src`, `package.json` and so on). **Keep the `api` folder.**
+3. Click **Upload** and choose `website.zip`. Then right-click it, choose **Extract**, and extract it
+   into `public_html`. Delete `website.zip` afterwards.
+4. Open `https://wherethefuckarewe.com`. The map should appear.
+
+To update the website later, repeat steps 1 and 3. The zip also contains the US trails data.
+
 ## What the server keeps
 
 - Each account's email address, and a scrambled (bcrypt) copy of its password. The password itself is never stored.

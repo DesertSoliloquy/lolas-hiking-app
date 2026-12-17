@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -41,6 +41,18 @@ jobs:
             du -sh dist/trails
           else
             echo "No trails data yet."
+          fi
+      - name: Offer the built website as one zip, for your own host (Releases > website)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && zip -qr "$RUNNER_TEMP/website.zip" .)
+          ls -la "$RUNNER_TEMP/website.zip"
+          if gh release view website >/dev/null 2>&1; then
+            gh release upload website "$RUNNER_TEMP/website.zip" --clobber
+          else
+            gh release create website "$RUNNER_TEMP/website.zip" --title "Website files" --latest=false \
+              --notes "The built website. Unzip it into public_html on your own host. See server/README.md, step 9. Updated on every change."
           fi
       - uses: actions/upload-pages-artifact@v3
         with:
