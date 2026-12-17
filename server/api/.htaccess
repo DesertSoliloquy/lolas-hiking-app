@@ -1,0 +1,8 @@
+# Only index.php and install.php are meant to be opened from the web.
+Options -Indexes
+<FilesMatch "^(config|config\.sample|lib)\.php$|\.sql$|\.md$">
+  Require all denied
+</FilesMatch>
+
+# Some hosts drop the sign-in header before PHP sees it; this passes it on.
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1

@@ -81,6 +81,8 @@ export interface Track extends Stamped {
   startedAt: number | null
   endedAt: number | null
   stats: TrackStats
+  /** When the points last changed (ms). Sync sends the points only when this changes. */
+  pointsAt?: number
   /** Set on a trail downloaded from the US trails layer (its id there). */
   trailId?: string
 }

@@ -3,6 +3,7 @@
   import About from './lib/tabs/About.svelte'
   import Settings from './lib/tabs/Settings.svelte'
   import ComingSoon from './lib/tabs/ComingSoon.svelte'
+  import Sync from './lib/tabs/Sync.svelte'
   import Waypoints from './lib/tabs/Waypoints.svelte'
   import Tracks from './lib/tabs/Tracks.svelte'
   import ConfirmHost from './lib/ui/ConfirmHost.svelte'
@@ -58,9 +59,7 @@
         <p>On the phone apps: download an area for use with no signal, and delete it when done.</p>
       </ComingSoon>
     {:else if current === 'sync'}
-      <ComingSoon title="Sync" milestone={4}>
-        <p>Optional. Create an account only if you want to copy waypoints and tracks between your phone and this website.</p>
-      </ComingSoon>
+      <Sync />
     {:else if current === 'settings'}
       <Settings />
     {:else if current === 'about'}

@@ -171,6 +171,7 @@ export async function saveTrack(t: Track, points?: TrackPoint[]): Promise<Track>
   // Plain copies: IndexedDB cannot store Svelte's reactive proxies.
   if (points) points = $state.snapshot(points) as TrackPoint[]
   if (points) {
+    row.pointsAt = row.updatedAt
     row.stats = trackStats(points)
     const times = points.map((p) => p.time).filter((x): x is number => x != null)
     if (row.startedAt == null && times.length) row.startedAt = times[0]
@@ -252,4 +253,65 @@ export async function restoreAll(b: Awaited<ReturnType<typeof dumpAll>>): Promis
   data.pointsVersion++
   await loadAll()
   return n
+}
+
+// ---------- Sync helpers (milestone 4) ----------
+
+export type SyncKind = 'category' | 'waypoint' | 'track'
+const STORE_OF = { category: 'categories', waypoint: 'waypoints', track: 'tracks' } as const
+
+/** Every record changed after `after` (ms), deleted ones included, for sending to the server. */
+export async function changedSince(after: number): Promise<{ kind: SyncKind; row: Category | Waypoint | Track }[]> {
+  const d = await db()
+  const out: { kind: SyncKind; row: Category | Waypoint | Track }[] = []
+  for (const kind of ['category', 'waypoint', 'track'] as const) {
+    for (const row of await d.getAll(STORE_OF[kind])) if (row.updatedAt > after) out.push({ kind, row })
+  }
+  return out
+}
+
+/** Take records from the server. The newer copy wins. Returns how many changed here. */
+export async function applyRemote(rows: { kind: SyncKind; data: Category | Waypoint | Track }[]): Promise<number> {
+  const d = await db()
+  let n = 0
+  const tx = d.transaction(['categories', 'waypoints', 'tracks', 'trackPoints'], 'readwrite')
+  for (const { kind, data: r } of rows) {
+    if (!STORE_OF[kind] || !r?.id) continue
+    const os = tx.objectStore(STORE_OF[kind])
+    const cur = (await os.get(r.id)) as { updatedAt: number; pointsAt?: number } | undefined
+    if (cur && cur.updatedAt >= r.updatedAt) continue
+    // Points arrive separately; keep the note of which points this device already has.
+    const row = kind === 'track' ? { ...(r as Track), pointsAt: cur?.pointsAt } : r
+    await os.put(row as never)
+    if (kind === 'track' && r.deletedAt != null) {
+      await tx.objectStore('trackPoints').delete(r.id)
+      pointCache.delete(r.id)
+    }
+    n++
+  }
+  await tx.done
+  if (n) {
+    data.pointsVersion++
+    await loadAll()
+  }
+  return n
+}
+
+export async function getTrackRow(id: string): Promise<Track | undefined> {
+  return (await db()).get('tracks', id)
+}
+
+/** Store points that came from the server, without marking the track as changed here. */
+export async function putRemotePoints(trackId: string, points: TrackPoint[], pointsAt: number): Promise<void> {
+  const d = await db()
+  const tx = d.transaction(['tracks', 'trackPoints'], 'readwrite')
+  const t = await tx.objectStore('tracks').get(trackId)
+  if (t && t.deletedAt == null) {
+    await tx.objectStore('trackPoints').put({ trackId, points })
+    await tx.objectStore('tracks').put({ ...t, pointsAt })
+  }
+  await tx.done
+  pointCache.delete(trackId)
+  data.pointsVersion++
+  await loadAll()
 }

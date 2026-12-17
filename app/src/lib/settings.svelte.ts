@@ -15,6 +15,8 @@ export interface Settings {
   showTrails: boolean
   /** Which trails to show: '' for all, or one use letter (h hiking, b bicycle, r horse, m motorcycle, o off-road vehicle, s ski/snowshoe). */
   trailUse: string
+  /** The sync server's address (milestone 4). Anyone can run their own. */
+  syncUrl: string
 }
 
 const KEY = 'lha.settings.v1'
@@ -28,6 +30,7 @@ const defaults: Settings = {
   simSpeed: 10,
   showTrails: false,
   trailUse: '',
+  syncUrl: 'https://wherethefuckarewe.com/api/',
 }
 
 function load(): Settings {
