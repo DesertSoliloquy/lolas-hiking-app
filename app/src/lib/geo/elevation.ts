@@ -1,8 +1,8 @@
 // Ground elevation at a point, read from the same free terrain tiles the map uses.
 // Used when a waypoint is placed by hand (there is no GPS height then).
 
-import { DEM_TILE_URL } from '../config'
 import { canUseInternet } from '../settings.svelte'
+import { loadTile as loadMapTile } from '../offline/mapsource'
 
 const Z = 12 // about 30 m per pixel in the US: plenty for a waypoint
 const cache = new Map<string, Promise<ImageData | null>>()
@@ -17,11 +17,11 @@ function tileFor(lat: number, lon: number, z: number) {
 }
 
 async function loadTile(z: number, x: number, y: number): Promise<ImageData | null> {
-  const url = DEM_TILE_URL.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) })
-    if (!res.ok) return null
-    const bmp = await createImageBitmap(await res.blob())
+    // A downloaded map area's heights if there are any, else the internet (when allowed).
+    const buf = await loadMapTile('dem', z, x, y)
+    if (!buf) return null
+    const bmp = await createImageBitmap(new Blob([buf], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(256, 256)
     const ctx = canvas.getContext('2d')!
     ctx.drawImage(bmp, 0, 0)
@@ -33,7 +33,6 @@ async function loadTile(z: number, x: number, y: number): Promise<ImageData | nu
 
 /** Elevation in metres, or null if the tile cannot be fetched (no signal). */
 export async function terrainElevation(lat: number, lon: number): Promise<number | null> {
-  if (!canUseInternet()) return null // phone app offline: no terrain tiles
   const { tx, ty, px, py } = tileFor(lat, lon, Z)
   const key = `${Z}/${tx}/${ty}`
   let p = cache.get(key)
@@ -84,7 +83,6 @@ export async function fillElevations(
   onProgress?: (done: number, total: number) => void,
   signal?: AbortSignal,
 ): Promise<number> {
-  if (!canUseInternet()) throw new Error('The app is offline. Turn on "Online" on the map first.')
   const todo = points.filter((p) => p.ele == null)
   let misses = 0
   let filled = 0
@@ -92,7 +90,11 @@ export async function fillElevations(
     if (signal?.aborted) throw new Error('Stopped.')
     const e = await terrainElevation(todo[i].lat, todo[i].lon)
     if (e == null) {
-      if (++misses >= 5) throw new Error('The terrain tiles could not be reached. Check your internet connection.')
+      if (++misses >= 5) throw new Error(
+          canUseInternet()
+            ? 'The terrain tiles could not be reached. Check your internet connection.'
+            : 'No ground heights are downloaded here. Turn on "Online" on the map, or download this area with hillshading.',
+        )
       continue
     }
     misses = 0

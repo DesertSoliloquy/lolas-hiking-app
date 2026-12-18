@@ -14,6 +14,15 @@
   } from '../gps/gps.svelte'
   import { bearing, compassPoint, distance } from '../geo/geo'
   import { fmtDistance, fmtDistanceBoth, fmtDuration, fmtSpeedBoth } from '../geo/format'
+  import { BASE_MAPS } from '../offline/layers'
+
+  // Map / Topo / Photo: each tap shows the next base map.
+  function nextBase() {
+    const i = BASE_MAPS.findIndex((b) => b.id === settings.baseMap)
+    settings.baseMap = BASE_MAPS[(i + 1) % BASE_MAPS.length].id
+    saveSettings()
+  }
+  const baseLabel = $derived(BASE_MAPS.find((b) => b.id === settings.baseMap)?.label ?? 'Map')
 
   // ----- phone apps: GPS and Online switches -----
   async function toggleGps() {
@@ -125,6 +134,7 @@
 <div class="tools" class:recording={recorder.active}>
   <button class="tool" class:on={ui.mapMode === 'add'} onclick={() => setMode('add')} data-testid="add-waypoint">＋ Waypoint</button>
   <button class="tool" class:on={ui.mapMode === 'measure'} onclick={() => setMode('measure')} data-testid="measure">⇔ Measure</button>
+  <button class="tool" onclick={nextBase} title="Switch map: Map, Topo, Photo" data-testid="base-toggle">▦ {baseLabel}</button>
   {#if isNative}
     <button class="tool" class:on={gps.source === 'device'} onclick={toggleGps} data-testid="gps-toggle">◉ GPS {gps.source === 'device' ? 'on' : 'off'}</button>
     <button class="tool" class:on={settings.online} onclick={toggleOnline} data-testid="online-toggle">{settings.online ? '☁ Online' : '⨯ Offline'}</button>

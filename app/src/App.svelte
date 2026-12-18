@@ -2,7 +2,7 @@
   import MapView from './lib/map/MapView.svelte'
   import About from './lib/tabs/About.svelte'
   import Settings from './lib/tabs/Settings.svelte'
-  import ComingSoon from './lib/tabs/ComingSoon.svelte'
+  import Maps from './lib/tabs/Maps.svelte'
   import Sync from './lib/tabs/Sync.svelte'
   import Waypoints from './lib/tabs/Waypoints.svelte'
   import Tracks from './lib/tabs/Tracks.svelte'
@@ -55,9 +55,7 @@
     {:else if current === 'tracks'}
       <Tracks />
     {:else if current === 'maps'}
-      <ComingSoon title="Offline maps" milestone={5}>
-        <p>On the phone apps: download an area for use with no signal, and delete it when done.</p>
-      </ComingSoon>
+      <Maps />
     {:else if current === 'sync'}
       <Sync />
     {:else if current === 'settings'}

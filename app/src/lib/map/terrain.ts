@@ -5,7 +5,8 @@ import * as maplibregl from 'maplibre-gl'
 import type { Map as MLMap } from 'maplibre-gl'
 import mlcontour from 'maplibre-contour'
 import { DEM_ATTRIBUTION, DEM_MAX_ZOOM, DEM_TILE_URL } from '../config'
-import type { Units } from '../settings.svelte'
+import { canUseInternet, type Units } from '../settings.svelte'
+import { loadTile } from '../offline/mapsource'
 
 const FEET_PER_METRE = 3.28084
 
@@ -42,14 +43,34 @@ let demSource: InstanceType<typeof mlcontour.DemSource> | null = null
 
 function getDemSource() {
   if (!demSource) {
-    demSource = new mlcontour.DemSource({
-      url: DEM_TILE_URL,
-      encoding: 'terrarium',
-      maxzoom: DEM_MAX_ZOOM,
-      worker: true, // contour maths runs off the main thread, so panning stays smooth
-      cacheSize: 100,
-      timeoutMs: 10_000,
-    })
+    if (canUseInternet()) {
+      demSource = new mlcontour.DemSource({
+        url: DEM_TILE_URL,
+        encoding: 'terrarium',
+        maxzoom: DEM_MAX_ZOOM,
+        worker: true, // contour maths runs off the main thread, so panning stays smooth
+        cacheSize: 100,
+        timeoutMs: 10_000,
+      })
+    } else {
+      // Phone app offline: ground heights come only from downloaded map areas.
+      // (Switching Online on or off reloads the app, so this choice is made once.)
+      demSource = new mlcontour.DemSource({
+        url: 'lha://dem/{z}/{x}/{y}',
+        encoding: 'terrarium',
+        maxzoom: 12,
+        sparse: true, // past the edge of a downloaded area, leave contours out instead of failing
+        worker: false,
+        cacheSize: 100,
+        timeoutMs: 10_000,
+      })
+      ;(demSource.manager as unknown as { getTile: unknown }).getTile = async (url: string, ac: AbortController) => {
+        const m = /(\d+)\/(\d+)\/(\d+)$/.exec(url)
+        const data = m ? await loadTile('dem', +m[1], +m[2], +m[3], ac.signal) : null
+        if (!data) throw Object.assign(new Error('No ground heights downloaded here'), { status: 404 })
+        return { data: new Blob([data], { type: 'image/png' }) }
+      }
+    }
     demSource.setupMaplibre(maplibregl)
   }
   return demSource
@@ -70,7 +91,7 @@ export function addTerrain(map: MLMap, units: Units): void {
       type: 'raster-dem',
       encoding: 'terrarium',
       tiles: [dem.sharedDemProtocolUrl],
-      maxzoom: DEM_MAX_ZOOM,
+      maxzoom: canUseInternet() ? DEM_MAX_ZOOM : 12,
       tileSize: 256,
       attribution: DEM_ATTRIBUTION,
     })

@@ -1,6 +1,8 @@
 // User settings, saved in this browser (localStorage). Nothing is sent anywhere.
 import { isNative } from './platform'
 
+import type { BaseMap } from './offline/layers'
+
 export type Units = 'imperial' | 'metric'
 
 export interface Settings {
@@ -25,6 +27,8 @@ export interface Settings {
   online: boolean
   /** Phone apps only: GPS was on when the app was last closed. */
   deviceGps: boolean
+  /** The map under your waypoints and tracks: OpenFreeMap, USGS Topo or USGS aerial photos. */
+  baseMap: BaseMap
 }
 
 const KEY = 'lha.settings.v1'
@@ -41,6 +45,7 @@ const defaults: Settings = {
   syncUrl: 'https://wherethefuckarewe.com/api/',
   online: !isNative,
   deviceGps: false,
+  baseMap: 'ofm',
 }
 
 function load(): Settings {
@@ -55,8 +60,18 @@ function load(): Settings {
 
 /** May the app fetch map tiles, terrain or trails right now? */
 export function canUseInternet(): boolean {
+  if (TEST_OFFLINE) return false
   return !isNative || settings.online
 }
+
+// Automated tests only: act like the phone app with Online off (address with ?test, plus a flag).
+const TEST_OFFLINE = (() => {
+  try {
+    return location.search.includes('test') && localStorage.getItem('lha.testOffline') === '1'
+  } catch {
+    return false
+  }
+})()
 
 export const settings: Settings = $state(load())
 

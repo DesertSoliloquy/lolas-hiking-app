@@ -4,7 +4,7 @@ import type { StyleSpecification } from 'maplibre-gl'
 // To switch map providers later, change these lines only.
 
 export const APP_NAME = "Lola's Hiking App"
-export const APP_VERSION = '0.5.0 (milestone 5, Android test)'
+export const APP_VERSION = '0.5.1 (milestone 5: offline map areas)'
 
 // OpenFreeMap: free, no key, no guarantee. https://openfreemap.org/tos/
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
@@ -34,12 +34,12 @@ export const DEFAULT_ZOOM = 5
 /**
  * The map while the phone app is OFFLINE: no base map from the internet, only a plain
  * background, your own waypoints and tracks, and label fonts that ship inside the app.
- * (Downloaded map areas come later in milestone 5.)
+ * Downloaded map areas are drawn on top of it (see offline/mapsource.ts).
  */
 export function offlineStyle(): StyleSpecification {
   return {
     version: 8,
-    glyphs: new URL('fonts/{fontstack}/{range}.pbf', document.baseURI).href,
+    glyphs: new URL('fonts/', document.baseURI).href + '{fontstack}/{range}.pbf',
     sources: {},
     layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#ece8dc' } }],
   }

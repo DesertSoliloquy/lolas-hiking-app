@@ -23,6 +23,8 @@ export const ui = $state({
   tracksView: 'mine' as 'mine' | 'us',
   /** The US trail open in the trail panel (highlighted on the map). */
   openTrail: null as string | null,
+  /** Choosing an area to download for offline use (shown over the map), or null. */
+  areaPick: null as null | { kind: 'box' } | { kind: 'track'; trackId: string; halfWidthM: number },
 })
 
 let flySeq = 0

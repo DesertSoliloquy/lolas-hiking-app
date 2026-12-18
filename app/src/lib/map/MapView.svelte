@@ -5,7 +5,9 @@
   import type { Map as MLMap, ErrorEvent } from 'maplibre-gl'
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_STYLE_URL, offlineStyle } from '../config'
+  import { DEFAULT_CENTER, DEFAULT_ZOOM } from '../config'
+  import { buildStyle, hasOfflineDem, registerMapProtocols } from '../offline/mapsource'
+  import AreaPicker from '../offline/AreaPicker.svelte'
   import { canUseInternet, settings } from '../settings.svelte'
   import { addTerrain, setContoursVisible, setContourUnits, setHillshadeVisible } from './terrain'
   import { addOverlays, LAYER, setMeasure, setPosition, setRecording, setTracks, setWaypoints } from './overlays'
@@ -26,11 +28,16 @@
   let container: HTMLDivElement
   let map: MLMap | undefined = $state()
   let ready = $state(false)
+  /** Bumped each time the base map changes (our layers are added again), so they are redrawn. */
+  let styleGen = $state(0)
+  let terrainOk = false // hillshading and contours available (online, or heights downloaded)
   let loadError = $state('')
   let scale: maplibregl.ScaleControl | undefined
   let builtUnits = settings.units // the units the contours were last drawn in
 
   const VIEW_KEY = 'lha.mapView.v1'
+  // Read now: the address bar is tidied up before the map finishes starting.
+  const TEST_MODE = location.search.includes('test')
 
   function savedView(): { center: [number, number]; zoom: number; bearing: number } {
     try {
@@ -43,11 +50,52 @@
   }
 
   onMount(() => {
+    registerMapProtocols()
+    let m: MLMap | undefined
+    let ro: ResizeObserver | undefined
+    let gone = false
+    ;(async () => {
+      terrainOk = canUseInternet() || (await hasOfflineDem())
+      // Offline (phone apps): only downloaded map areas are drawn; nothing is fetched.
+      const style = await buildStyle(settings.baseMap)
+      if (gone) return
+      m = createMap(style)
+      ro = new ResizeObserver(() => m?.resize())
+      ro.observe(container)
+    })()
+    return () => {
+      gone = true
+      ro?.disconnect()
+      m?.remove()
+    }
+  })
+
+  function addOurLayers(m: MLMap) {
+    if (terrainOk) {
+      addTerrain(m, settings.units)
+      builtUnits = settings.units
+      setContoursVisible(m, settings.showContours)
+      setHillshadeVisible(m, settings.showHillshade)
+    }
+    addOverlays(m)
+    showTrailsLayer(m, settings.showTrails && canUseInternet())
+  }
+
+  // Switching between Map, Topo and Photo replaces the base map, then puts our layers back.
+  let shownBase = settings.baseMap
+  $effect(() => {
+    const base = settings.baseMap
+    if (!map || !ready || base === shownBase) return
+    shownBase = base
+    const m = map
+    buildStyle(base).then((style) => m.setStyle(style, { diff: false }))
+  })
+
+  function createMap(style: maplibregl.StyleSpecification): MLMap {
     const view = savedView()
     const m = new maplibregl.Map({
       container,
-      // Offline (phone apps): a plain background, so the map makes no internet requests.
-      style: canUseInternet() ? MAP_STYLE_URL : offlineStyle(),
+      style,
       center: view.center,
       zoom: view.zoom,
       bearing: view.bearing ?? 0,
@@ -60,21 +108,17 @@
     scale = new maplibregl.ScaleControl({ unit: settings.units, maxWidth: 120 })
     m.addControl(scale, 'bottom-left')
 
-    m.on('load', () => {
-      if (canUseInternet()) {
-        addTerrain(m, settings.units)
-        setContoursVisible(m, settings.showContours)
-        setHillshadeVisible(m, settings.showHillshade)
-      }
-      addOverlays(m)
-      showTrailsLayer(m, settings.showTrails && canUseInternet())
+    // Fires when the map first loads and again after every base-map switch.
+    m.on('style.load', () => {
+      addOurLayers(m)
       ready = true
+      styleGen++
     })
 
     m.on('click', (e) => onClick(m, e.point, e.lngLat))
 
     // Hook for the automated browser tests only (address ending in ?test).
-    if (location.search.includes('test')) {
+    if (TEST_MODE) {
       ;(window as unknown as Record<string, unknown>).__lhaDots = () =>
         data.waypoints.slice(0, 2).map((w) => m.project([w.lon, w.lat]))
       ;(window as unknown as Record<string, unknown>).__lhaMap = m
@@ -112,31 +156,27 @@
       )
     })
 
-    // Redraw within a frame when the screen rotates or the window changes size.
-    const ro = new ResizeObserver(() => m.resize())
-    ro.observe(container)
-
-    return () => {
-      ro.disconnect()
-      m.remove()
-    }
-  })
+    return m
+  }
 
   // React to settings changes.
   $effect(() => {
     const units = settings.units
-    if (!map || !ready || units === builtUnits || !canUseInternet()) return
+    void styleGen
+    scale?.setUnit(units)
+    if (!map || !ready || units === builtUnits || !terrainOk) return
     builtUnits = units
     setContourUnits(map, units)
     setContoursVisible(map, settings.showContours)
-    scale?.setUnit(units)
   })
   $effect(() => {
     const on = settings.showContours
+    void styleGen
     if (map && ready) setContoursVisible(map, on)
   })
   $effect(() => {
     const on = settings.showHillshade
+    void styleGen
     if (map && ready) setHillshadeVisible(map, on)
   })
 
@@ -179,6 +219,7 @@
   // US trails: add or remove the layer, and keep its filters in step.
   $effect(() => {
     const on = settings.showTrails
+    void styleGen
     if (map && ready) showTrailsLayer(map, on && canUseInternet())
   })
   $effect(() => {
@@ -186,6 +227,7 @@
     const use = settings.trailUse
     const solo = ui.soloTrail
     const picked = ui.openTrail
+    void styleGen
     if (map && ready && on) filterTrails(map, use, solo, picked)
   })
 
@@ -196,6 +238,7 @@
   $effect(() => {
     const wpts = data.waypoints
     const picked = ui.measure
+    void styleGen
     if (!map || !ready) return
     setWaypoints(map, wpts, picked)
     const a = wpts.find((w) => w.id === picked[0]) ?? null
@@ -210,6 +253,7 @@
     const tracks = data.tracks
     const solo = ui.soloTrack
     void data.pointsVersion
+    void styleGen
     if (!map || !ready) return
     const m = map
     const shown = solo ? tracks.filter((t) => t.id === solo) : tracks
@@ -226,6 +270,7 @@
 
   $effect(() => {
     const f = gps.fix
+    void styleGen
     if (map && ready) setPosition(map, f)
   })
 
@@ -243,6 +288,7 @@
   $effect(() => {
     const pts = recorder.points
     void pts.length
+    void styleGen
     if (map && ready) setRecording(map, pts.length > 5000 ? simplifyToLimit($state.snapshot(pts), 5000) : $state.snapshot(pts))
   })
 
@@ -264,6 +310,7 @@
 
 <div class="map" bind:this={container} data-testid="map"></div>
 {#if ready}<MapTools />{/if}
+{#if ready && map && ui.areaPick}<AreaPicker {map} {styleGen} />{/if}
 {#if loadError && !ready}
   <div class="map-error" role="alert">
     The map could not load. Check your internet connection and reload the page.
