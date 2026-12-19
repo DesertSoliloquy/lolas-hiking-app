@@ -14,6 +14,17 @@
   onMount(loadAreas)
 
   let trackId = $state('')
+  let findTrack = $state('')
+  const trackMatches = $derived.by(() => {
+    const q = findTrack.trim().toLowerCase()
+    const all = q ? data.tracks.filter((t) => t.name.toLowerCase().includes(q)) : data.tracks
+    return all.slice(0, 300)
+  })
+  // Typing a search picks the first match, so "Choose" works straight away.
+  $effect(() => {
+    const m = trackMatches
+    if (findTrack.trim() && m.length && !m.some((t) => t.id === trackId)) trackId = m[0].id
+  })
   let width = $state(1000)
 
   const BASE_TEXT: Record<string, string> = {
@@ -84,9 +95,10 @@
     <p class="muted small">You see the size before anything downloads. One download at a time.</p>
     <button class="btn primary" onclick={pickBox} disabled={!!offline.job} data-testid="maps-pick-box">Choose an area on the map</button>
     <div class="track-row">
+      <input type="search" bind:value={findTrack} placeholder="Find a track by name" aria-label="Find a track" data-testid="maps-track-find" />
       <select bind:value={trackId} data-testid="maps-track">
-        <option value="">Or a strip along a track…</option>
-        {#each data.tracks as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+        <option value="">{findTrack.trim() ? `${trackMatches.length}${trackMatches.length === 300 ? '+' : ''} matching tracks…` : 'Or a strip along a track…'}</option>
+        {#each trackMatches as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
       </select>
       <select bind:value={width} aria-label="Strip width">
         <option value={250}>250 m each side</option>
@@ -145,7 +157,7 @@
 
 <style>
   .track-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-  .track-row select:first-child { flex: 1 1 12rem; min-width: 0; }
+  .track-row input, .track-row select:first-of-type { flex: 1 1 12rem; min-width: 0; }
   .areas { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }
   .areas li { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--panel); }
   .name { font-weight: 600; }

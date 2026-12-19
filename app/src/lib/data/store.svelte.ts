@@ -217,6 +217,16 @@ export async function deleteTrack(id: string, reload = true): Promise<void> {
   if (reload) await loadAll()
 }
 
+/** Delete many tracks at once (one list refresh at the end). */
+export async function deleteTracks(ids: string[], onProgress?: (done: number) => void): Promise<void> {
+  let n = 0
+  for (const id of ids) {
+    await deleteTrack(id, false)
+    onProgress?.(++n)
+  }
+  await loadAll()
+}
+
 /** Everything, for the full backup. Includes deletion markers so a restore keeps them. */
 export async function dumpAll() {
   const d = await db()
