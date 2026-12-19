@@ -86,7 +86,8 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     ],
     defaultDetail: 16,
     url: (z, x, y) => `${USGS}/USGSTopo/MapServer/tile/${z}/${y}/${x}`,
-    avgBytes: () => 25_000, // estimate until measured
+    // Measured 2026-12-19: ~20-33 KB to zoom 13, ~11-30 KB at 14-15, ~7-15 KB at 16.
+    avgBytes: (z) => (z <= 13 ? 28_000 : z <= 15 ? 22_000 : 13_000),
     maxTiles: 40_000,
     maxBytes: 2_000_000_000,
     attribution: '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a>',
@@ -94,18 +95,19 @@ export const LAYERS: Record<LayerId, LayerDef> = {
   'usgs-imagery': {
     id: 'usgs-imagery',
     name: 'USGS Imagery (aerial photos)',
-    blurb: 'Photos about 1 m per pixel, USDA NAIP. United States only. Large.',
+    blurb: 'Aerial photos (USDA NAIP), sharp to about 2 m per pixel. United States only. Largest.',
     kind: 'raster',
-    maxZoom: 17,
+    // The server's saved tiles stop at zoom 16 (about 2 m per pixel); closer in, the map enlarges them.
+    maxZoom: 16,
     detailChoices: [
       { zoom: 14, label: 'Overview' },
       { zoom: 15, label: 'Normal' },
-      { zoom: 16, label: 'Fine' },
-      { zoom: 17, label: 'Full detail' },
+      { zoom: 16, label: 'Full detail' },
     ],
     defaultDetail: 16,
     url: (z, x, y) => `${USGS}/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`,
-    avgBytes: () => 30_000, // estimate until measured
+    // Measured 2026-12-19: mountains ~21-29 KB, towns ~25-36 KB, desert ~12-16 KB a tile.
+    avgBytes: (z) => (z <= 8 ? 15_000 : 28_000),
     maxTiles: 40_000,
     maxBytes: 2_000_000_000,
     attribution: '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map, USDA NAIP</a>',

@@ -19,7 +19,7 @@
   const BASE_TEXT: Record<string, string> = {
     ofm: 'Street and trail map from OpenFreeMap (worldwide).',
     'usgs-topo': 'USGS Topo: the classic topographic map (United States only).',
-    'usgs-imagery': 'USGS aerial photos, about 1 m per pixel (United States only).',
+    'usgs-imagery': 'USGS aerial photos, USDA NAIP, sharp to about 2 m per pixel (United States only).',
   }
 
   function pickBox() {

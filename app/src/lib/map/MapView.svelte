@@ -70,12 +70,15 @@
     }
   })
 
+  // USGS Topo has its own contours and shading, so ours are hidden on it.
+  const ownTerrain = (on: boolean) => on && settings.baseMap !== 'usgs-topo'
+
   function addOurLayers(m: MLMap) {
     if (terrainOk) {
       addTerrain(m, settings.units)
       builtUnits = settings.units
-      setContoursVisible(m, settings.showContours)
-      setHillshadeVisible(m, settings.showHillshade)
+      setContoursVisible(m, ownTerrain(settings.showContours))
+      setHillshadeVisible(m, ownTerrain(settings.showHillshade))
     }
     addOverlays(m)
     showTrailsLayer(m, settings.showTrails && canUseInternet())
@@ -167,15 +170,15 @@
     if (!map || !ready || units === builtUnits || !terrainOk) return
     builtUnits = units
     setContourUnits(map, units)
-    setContoursVisible(map, settings.showContours)
+    setContoursVisible(map, ownTerrain(settings.showContours))
   })
   $effect(() => {
-    const on = settings.showContours
+    const on = ownTerrain(settings.showContours)
     void styleGen
     if (map && ready) setContoursVisible(map, on)
   })
   $effect(() => {
-    const on = settings.showHillshade
+    const on = ownTerrain(settings.showHillshade)
     void styleGen
     if (map && ready) setHillshadeVisible(map, on)
   })
