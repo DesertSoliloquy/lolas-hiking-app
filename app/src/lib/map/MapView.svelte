@@ -8,6 +8,8 @@
   import { DEFAULT_CENTER, DEFAULT_ZOOM } from '../config'
   import { buildStyle, hasOfflineDem, registerMapProtocols } from '../offline/mapsource'
   import AreaPicker from '../offline/AreaPicker.svelte'
+  import RoutePlanner from '../route/RoutePlanner.svelte'
+  import { addStop, route } from '../route/route.svelte'
   import { canUseInternet, settings } from '../settings.svelte'
   import { addTerrain, setContoursVisible, setContourUnits, setHillshadeVisible } from './terrain'
   import { addOverlays, LAYER, setMeasure, setPosition, setRecording, setTracks, setWaypoints } from './overlays'
@@ -191,6 +193,10 @@
   }
 
   async function onClick(m: MLMap, point: { x: number; y: number }, ll: { lng: number; lat: number }) {
+    if (ui.mapMode === 'route') {
+      addStop(ll.lng, ll.lat)
+      return
+    }
     const wf = hit(m, point, LAYER.waypoints)
     if (ui.mapMode === 'measure') {
       if (!wf) return
@@ -235,7 +241,7 @@
   })
 
   $effect(() => {
-    if (map) map.getCanvas().style.cursor = ui.mapMode === 'add' ? 'crosshair' : ''
+    if (map) map.getCanvas().style.cursor = ui.mapMode === 'add' || ui.mapMode === 'route' ? 'crosshair' : ''
   })
 
   $effect(() => {
@@ -314,6 +320,7 @@
 <div class="map" bind:this={container} data-testid="map"></div>
 {#if ready}<MapTools />{/if}
 {#if ready && map && ui.areaPick}<AreaPicker {map} {styleGen} />{/if}
+{#if ready && map && route.active}<RoutePlanner {map} {styleGen} />{/if}
 {#if loadError && !ready}
   <div class="map-error" role="alert">
     The map could not load. Check your internet connection and reload the page.

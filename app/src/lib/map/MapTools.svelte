@@ -15,6 +15,15 @@
   import { bearing, compassPoint, distance } from '../geo/geo'
   import { fmtDistance, fmtDistanceBoth, fmtDuration, fmtSpeedBoth } from '../geo/format'
   import { BASE_MAPS } from '../offline/layers'
+  import { endRoute, route, startRoute } from '../route/route.svelte'
+  import { follow, OFF_ROUTE_M, stopFollowing, update as updateFollow } from '../route/follow.svelte'
+
+  // Following a route: recompute on every GPS reading.
+  $effect(() => {
+    void gps.fix
+    void follow.trackId
+    updateFollow()
+  })
 
   // Map / Topo / Photo: each tap shows the next base map.
   function nextBase() {
@@ -76,6 +85,7 @@
   })
 
   function setMode(m: typeof ui.mapMode) {
+    if (route.active) endRoute()
     ui.mapMode = ui.mapMode === m ? 'browse' : m
     ui.measure = []
     if (ui.mapMode === 'add') toast('Tap the map where the waypoint goes.')
@@ -134,6 +144,7 @@
 <div class="tools" class:recording={recorder.active}>
   <button class="tool" class:on={ui.mapMode === 'add'} onclick={() => setMode('add')} data-testid="add-waypoint">＋ Waypoint</button>
   <button class="tool" class:on={ui.mapMode === 'measure'} onclick={() => setMode('measure')} data-testid="measure">⇔ Measure</button>
+  <button class="tool" class:on={route.active} onclick={() => (route.active ? endRoute() : startRoute())} data-testid="plan-route">✎ Route</button>
   <button class="tool" onclick={nextBase} title="Switch map: Map, Topo, Photo" data-testid="base-toggle">▦ {baseLabel}</button>
   {#if isNative}
     <button class="tool" class:on={gps.source === 'device'} onclick={toggleGps} data-testid="gps-toggle">◉ GPS {gps.source === 'device' ? 'on' : 'off'}</button>
@@ -163,6 +174,18 @@
 {/if}
 
 <div class="panels">
+  {#if follow.trackId}
+    <div class="panel" class:off={follow.offM != null && follow.offM > OFF_ROUTE_M} data-testid="follow-panel">
+      <strong>Following {follow.name}</strong>
+      {#if follow.offM == null}
+        <div class="small muted">{gps.source === 'none' ? 'Turn on GPS to see where you are on it.' : 'Waiting for a GPS reading…'}</div>
+      {:else}
+        {#if follow.offM > OFF_ROUTE_M}<div class="warn" data-testid="off-route">Off route by {fmtDistanceBoth(follow.offM)}</div>{/if}
+        <div class="small">Done {fmtDistanceBoth(follow.doneM)} · left {fmtDistanceBoth(follow.leftM)} of {fmtDistanceBoth(follow.totalM)}</div>
+      {/if}
+      <button class="btn small" onclick={stopFollowing}>Stop following</button>
+    </div>
+  {/if}
   {#if measured}
     <div class="panel" data-testid="measure-result">
       <strong>{measured.a.name}</strong> to <strong>{measured.b.name}</strong><br />
@@ -303,6 +326,9 @@
     max-width: 100%;
   }
   .panel progress { width: 100%; }
+  .panel.off { border-color: #c62828; box-shadow: 0 0 0 2px #c62828; }
+  .warn { color: #c62828; font-weight: 700; }
+  .small { font-size: 0.85rem; }
   .live { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
   .live span { display: block; font-size: 0.72rem; color: var(--muted); }
   .live strong { font-size: 0.95rem; }

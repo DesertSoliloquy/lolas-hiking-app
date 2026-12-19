@@ -1,7 +1,7 @@
 // What the screens are showing right now. Not saved anywhere.
 
 export type Tab = 'map' | 'waypoints' | 'tracks' | 'maps' | 'sync' | 'settings' | 'about'
-export type MapMode = 'browse' | 'add' | 'measure'
+export type MapMode = 'browse' | 'add' | 'measure' | 'route'
 
 export const ui = $state({
   tab: 'map' as Tab,

@@ -10,6 +10,7 @@
   import { settings } from '../settings.svelte'
   import { fmtDateTime, fmtDistance, fmtDuration, fmtElevation } from '../geo/format'
   import { fillElevations, tilesNeeded } from '../geo/elevation'
+  import { startFollowing } from '../route/follow.svelte'
 
   const t = $derived(editors.track)
   let points: TrackPoint[] = $state.raw([]) // raw: a track can have millions of points
@@ -42,6 +43,14 @@
     await deleteTrack(t.id)
     toast('Track deleted.')
     close()
+  }
+
+  async function followIt() {
+    if (!t) return
+    const name = t.name
+    await startFollowing(t.id)
+    show(false)
+    toast(`Following "${name}". You will be warned if you stray more than 60 m from it.`, 5000)
   }
 
   function show(solo: boolean) {
@@ -136,6 +145,7 @@
     <div class="row wrap">
       <button class="btn" onclick={() => show(false)}>Show on map</button>
       <button class="btn" onclick={() => show(true)}>Show only this track</button>
+      <button class="btn" onclick={followIt} data-testid="trk-follow">Follow</button>
       <button class="btn" onclick={exportOne}>Export</button>
     </div>
     {#snippet footer()}

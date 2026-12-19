@@ -206,3 +206,21 @@ export async function downloadTrail(t: TrailEntry, onProgress?: (msg: string) =>
   )
   return saved.id
 }
+
+/**
+ * Every trail line that may pass through a box (for route planning). Uses the internet
+ * the first time each state's list and each download square is needed.
+ */
+export async function trailLinesInBox(box: [number, number, number, number]): Promise<[number, number][][]> {
+  const states = await loadStates()
+  await Promise.all(states.map((s) => loadIndex(s.code)))
+  const hits: TrailEntry[] = []
+  for (const list of indexes.values()) {
+    for (const t of list) {
+      if (t.b[0] <= box[2] && t.b[2] >= box[0] && t.b[1] <= box[3] && t.b[3] >= box[1]) hits.push(t)
+    }
+  }
+  const out: [number, number][][] = []
+  for (const t of hits) out.push(...(await trailLines(t)))
+  return out
+}
