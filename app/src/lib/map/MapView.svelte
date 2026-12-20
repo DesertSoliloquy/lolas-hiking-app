@@ -5,12 +5,14 @@
   import type { Map as MLMap, ErrorEvent } from 'maplibre-gl'
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import { DEFAULT_CENTER, DEFAULT_ZOOM } from '../config'
+  import { DEFAULT_CENTER, DEFAULT_ZOOM, offlineStyle } from '../config'
+  import { loadAreas, offline } from '../offline/downloads.svelte'
+  import { isNative } from '../platform'
   import { buildStyle, hasOfflineDem, registerMapProtocols } from '../offline/mapsource'
   import AreaPicker from '../offline/AreaPicker.svelte'
   import RoutePlanner from '../route/RoutePlanner.svelte'
   import { addStop, route } from '../route/route.svelte'
-  import { canUseInternet, settings } from '../settings.svelte'
+  import { canUseInternet, saveSettings, settings } from '../settings.svelte'
   import { addTerrain, setContoursVisible, setContourUnits, setHillshadeVisible } from './terrain'
   import { addOverlays, LAYER, setMeasure, setPosition, setRecording, setTracks, setWaypoints } from './overlays'
   import MapTools from './MapTools.svelte'
@@ -32,7 +34,20 @@
   let ready = $state(false)
   /** Bumped each time the base map changes (our layers are added again), so they are redrawn. */
   let styleGen = $state(0)
-  let terrainOk = false // hillshading and contours available (online, or heights downloaded)
+  let terrainOk = false
+  let startStep = $state('starting')
+  /** Map centre, kept up to date, for the "nothing downloaded here" hint. */
+  let center: [number, number] | null = $state(null)
+  const showOfflineHint = $derived.by(() => {
+    if (!ready || canUseInternet() || !center) return false
+    const [lon, lat] = center
+    return !offline.areas.some((a) => lon >= a.box[0] && lon <= a.box[2] && lat >= a.box[1] && lat <= a.box[3])
+  })
+  function goOnline() {
+    settings.online = true
+    saveSettings()
+    location.reload()
+  } // hillshading and contours available (online, or heights downloaded)
   let loadError = $state('')
   let scale: maplibregl.ScaleControl | undefined
   let builtUnits = settings.units // the units the contours were last drawn in
@@ -56,16 +71,40 @@
     let m: MLMap | undefined
     let ro: ResizeObserver | undefined
     let gone = false
+    // If the map has not started after 20 seconds, say so and where it stopped.
+    const watchdog = setTimeout(() => {
+      if (!ready && !loadError) loadError = `The map did not start (stopped at: ${startStep}).`
+    }, 20_000)
     ;(async () => {
-      terrainOk = canUseInternet() || (await hasOfflineDem())
-      // Offline (phone apps): only downloaded map areas are drawn; nothing is fetched.
-      const style = await buildStyle(settings.baseMap)
-      if (gone) return
-      m = createMap(style)
-      ro = new ResizeObserver(() => m?.resize())
-      ro.observe(container)
+      try {
+        startStep = 'checking downloaded heights'
+        try {
+          terrainOk = canUseInternet() || (await hasOfflineDem())
+        } catch {
+          terrainOk = canUseInternet()
+        }
+        // Offline (phone apps): only downloaded map areas are drawn; nothing is fetched.
+        startStep = 'preparing the map style'
+        let style: maplibregl.StyleSpecification
+        try {
+          style = await buildStyle(settings.baseMap)
+        } catch (e) {
+          console.warn('Map style failed, using the plain one:', e)
+          style = offlineStyle()
+        }
+        if (gone) return
+        startStep = 'starting the map (WebGL)'
+        m = createMap(style)
+        startStep = 'loading the map style'
+        ro = new ResizeObserver(() => m?.resize())
+        ro.observe(container)
+      } catch (e) {
+        loadError = `${startStep}: ${(e as Error)?.message ?? e}`
+      }
     })()
+    loadAreas().catch(() => {})
     return () => {
+      clearTimeout(watchdog)
       gone = true
       ro?.disconnect()
       m?.remove()
@@ -157,8 +196,10 @@
       if (!ready && !loadError) loadError = e.error?.message ?? 'The map could not load.'
     })
 
+    m.on('load', () => (center = [m.getCenter().lng, m.getCenter().lat]))
     m.on('moveend', () => {
       const c = m.getCenter()
+      center = [c.lng, c.lat]
       localStorage.setItem(
         VIEW_KEY,
         JSON.stringify({ center: [c.lng, c.lat], zoom: m.getZoom(), bearing: m.getBearing() }),
@@ -326,9 +367,16 @@
 {#if ready && map && ui.areaPick}<AreaPicker {map} {styleGen} />{/if}
 {#if ready && map && route.active}<RoutePlanner {map} {styleGen} />{/if}
 {#if loadError && !ready}
-  <div class="map-error" role="alert">
-    The map could not load. Check your internet connection and reload the page.
+  <div class="map-error" role="alert" data-testid="map-error">
+    The map could not load.{isNative ? '' : ' Check your internet connection and reload the page.'}
     <small>{loadError}</small>
+    <small>Please send a screenshot of this message.</small>
+    {#if isNative && !settings.online}<button class="btn small" onclick={goOnline}>Go online and try again</button>{/if}
+  </div>
+{/if}
+{#if showOfflineHint && !ui.areaPick && !route.active}
+  <div class="offline-hint" data-testid="offline-hint">
+    Offline: no map downloaded here. Tap <strong>⨯ Offline</strong> to go online, or download areas in the Maps tab.
   </div>
 {/if}
 
@@ -348,6 +396,21 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     text-align: center;
+  }
+  .offline-hint {
+    position: absolute;
+    left: 50%;
+    top: 40%;
+    transform: translate(-50%, -50%);
+    max-width: 20rem;
+    padding: 0.6rem 0.9rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    text-align: center;
+    font-size: 0.9rem;
+    pointer-events: none;
+    opacity: 0.92;
   }
   .map-error small {
     display: block;
