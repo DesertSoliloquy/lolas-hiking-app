@@ -4,7 +4,7 @@
 
 <article class="page">
   <h1>{APP_NAME}</h1>
-  <p class="muted">Version {APP_VERSION}</p>
+  <p class="muted">Version {APP_VERSION} · web engine {navigator.userAgent.match(/(Chrome|Version)\/[\d.]+/)?.[0] ?? 'unknown'}</p>
 
   <h2>Who is Lola?</h2>
   <!-- David: replace this paragraph with Lola's story. -->
