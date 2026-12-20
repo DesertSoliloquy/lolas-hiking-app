@@ -1,6 +1,8 @@
 <script lang="ts">
   // The "US trails" half of the Tracks tab: turn the layer on, filter by use, search by name.
   import { settings, saveSettings } from '../settings.svelte'
+  import { isNative, TEST_MODE } from '../platform'
+  import KeepStates from '../trails/KeepStates.svelte'
   import { fmtDistance } from '../geo/format'
   import { flyToBBox, ui } from '../ui/state.svelte'
   import { loadStates, searchTrails, stateOf, trails, USES, type TrailEntry } from '../trails/trails.svelte'
@@ -92,4 +94,9 @@
     {#if settings.trailUse}Trails whose uses are not recorded are always shown.{/if}
     Tap a trail on the map to see it. Zoom in to about city level to see trails. Data: USGS National Transportation Dataset.
   </p>
+{/if}
+
+{#if isNative || TEST_MODE}
+  <!-- Phone apps (and the automated tests): keep states' trail data for use with no signal. -->
+  <KeepStates />
 {/if}

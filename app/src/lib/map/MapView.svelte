@@ -16,7 +16,9 @@
   import { addTerrain, setContoursVisible, setContourUnits, setHillshadeVisible } from './terrain'
   import { addOverlays, LAYER, setMeasure, setPosition, setRecording, setTracks, setWaypoints } from './overlays'
   import MapTools from './MapTools.svelte'
-  import { filterTrails, showTrailsLayer, TRAIL_LAYER } from './trailsLayer'
+  import { filterTrails, setDeviceTrails, showTrailsLayer, TRAIL_LAYER } from './trailsLayer'
+  import { kept, loadKept } from '../trails/keep.svelte'
+  import { cellLines, ensureIndexes, entryOf, USES } from '../trails/trails.svelte'
   import { data, getTrackPoints, blankWaypoint } from '../data/store.svelte'
   import { ui } from '../ui/state.svelte'
   import { openNewWaypoint, openTrack, openWaypoint } from '../ui/editors.svelte'
@@ -103,6 +105,7 @@
       }
     })()
     loadAreas().catch(() => {})
+    loadKept().catch(() => {})
     return () => {
       clearTimeout(watchdog)
       gone = true
@@ -110,6 +113,39 @@
       m?.remove()
     }
   })
+
+  // US trails on the map: from the server when online, from kept states when offline.
+  const trailsMode = (): 'online' | 'device' | 'off' => (canUseInternet() ? 'online' : kept.states.length ? 'device' : 'off')
+  let shownSquares = ''
+  async function refreshDeviceTrails(m: MLMap) {
+    if (m.getZoom() < 9) {
+      if (shownSquares) setDeviceTrails(m, { type: 'FeatureCollection', features: [] })
+      shownSquares = ''
+      return
+    }
+    const b = m.getBounds()
+    // The view's half-degree squares plus one ring (a trail sits in the square of its middle).
+    const keys: string[] = []
+    for (let x = Math.floor(b.getWest() * 2) - 1; x <= Math.floor(b.getEast() * 2) + 1; x++)
+      for (let y = Math.floor(b.getSouth() * 2) - 1; y <= Math.floor(b.getNorth() * 2) + 1; y++) keys.push(`${x}_${y}`)
+    const have = new Set(kept.states.flatMap((st) => st.squares))
+    const want = keys.filter((k) => have.has(k)).slice(0, 30)
+    const sig = want.join(',')
+    if (sig === shownSquares) return
+    shownSquares = sig
+    await ensureIndexes()
+    const features: GeoJSON.Feature[] = []
+    for (const k of want) {
+      const cell = await cellLines(k).catch(() => ({}) as Record<string, [number, number][][]>)
+      for (const [id, lines] of Object.entries(cell)) {
+        const e = entryOf(id)
+        const props: Record<string, string | number> = { id, name: e?.n ?? '' }
+        for (const u of USES) if (e && e.u & u.bit) props[u.letter] = 1
+        features.push({ type: 'Feature', properties: props, geometry: { type: 'MultiLineString', coordinates: lines } })
+      }
+    }
+    if (shownSquares === sig) setDeviceTrails(m, { type: 'FeatureCollection', features })
+  }
 
   const placing = () => ui.mapMode === 'add' || ui.mapMode === 'route'
 
@@ -124,7 +160,9 @@
       setHillshadeVisible(m, ownTerrain(settings.showHillshade))
     }
     addOverlays(m)
-    showTrailsLayer(m, settings.showTrails && canUseInternet())
+    showTrailsLayer(m, settings.showTrails && trailsMode() !== 'off', trailsMode() === 'device' ? 'device' : 'online')
+    shownSquares = ''
+    if (trailsMode() === 'device') refreshDeviceTrails(m)
   }
 
   // Switching between Map, Topo and Photo replaces the base map, then puts our layers back.
@@ -198,6 +236,7 @@
 
     m.on('load', () => (center = [m.getCenter().lng, m.getCenter().lat]))
     m.on('moveend', () => {
+      if (settings.showTrails && trailsMode() === 'device') refreshDeviceTrails(m)
       const c = m.getCenter()
       center = [c.lng, c.lat]
       localStorage.setItem(
@@ -274,7 +313,13 @@
   $effect(() => {
     const on = settings.showTrails
     void styleGen
-    if (map && ready) showTrailsLayer(map, on && canUseInternet())
+    void kept.states.length
+    if (map && ready) {
+      const mode = trailsMode()
+      showTrailsLayer(map, on && mode !== 'off', mode === 'device' ? 'device' : 'online')
+      shownSquares = ''
+      if (on && mode === 'device') refreshDeviceTrails(map)
+    }
   })
   $effect(() => {
     const on = settings.showTrails

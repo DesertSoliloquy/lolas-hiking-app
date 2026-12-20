@@ -6,6 +6,13 @@ import { TRAILS_BASE_URL } from '../config'
 import { blankCategory, blankTrack, data, saveCategory, saveTrack } from '../data/store.svelte'
 import type { TrackPoint } from '../data/types'
 import { terrainElevation } from '../geo/elevation'
+import { canUseInternet } from '../settings.svelte'
+import { readKept } from './keep.svelte'
+
+/** Load every state's list that can be had (offline: only kept states); never fails. */
+async function loadAvailableIndexes(states: TrailState[]): Promise<void> {
+  await Promise.all(states.map((st) => loadIndex(st.code).catch(() => null)))
+}
 
 /** One trail in a state's list. Short keys keep the list file small. */
 export interface TrailEntry {
@@ -59,6 +66,13 @@ const byId = new Map<string, TrailEntry>()
 const cells = new Map<string, Promise<Record<string, [number, number][][]>>>()
 
 async function getJSON<T>(path: string): Promise<T> {
+  // States kept on this device are read from it (no internet needed). The list of states
+  // comes from the server when online, so newly published states show up.
+  if (path !== 'states.json' || !canUseInternet()) {
+    const saved = await readKept<T>(path)
+    if (saved !== undefined) return saved
+  }
+  if (!canUseInternet()) throw new Error('Not on this device. Turn on "Online" or keep this state on the device.')
   const res = await fetch(TRAILS_BASE_URL + path, { signal: AbortSignal.timeout(60_000) })
   if (!res.ok) throw new Error(res.status === 404 ? 'The trail data has not been published yet.' : `Server answered ${res.status}.`)
   return res.json() as Promise<T>
@@ -110,7 +124,7 @@ export async function getTrail(id: string): Promise<TrailEntry | null> {
 /** Search trail names in every available state. Unnamed trails are left out. */
 export async function searchTrails(query: string, useBit = 0, limit = 100): Promise<TrailEntry[]> {
   const states = await loadStates()
-  await Promise.all(states.map((s) => loadIndex(s.code)))
+  await loadAvailableIndexes(states)
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return []
   const out: TrailEntry[] = []
@@ -213,7 +227,7 @@ export async function downloadTrail(t: TrailEntry, onProgress?: (msg: string) =>
  */
 export async function trailLinesInBox(box: [number, number, number, number]): Promise<[number, number][][]> {
   const states = await loadStates()
-  await Promise.all(states.map((s) => loadIndex(s.code)))
+  await loadAvailableIndexes(states)
   const hits: TrailEntry[] = []
   for (const list of indexes.values()) {
     for (const t of list) {
@@ -221,6 +235,26 @@ export async function trailLinesInBox(box: [number, number, number, number]): Pr
     }
   }
   const out: [number, number][][] = []
-  for (const t of hits) out.push(...(await trailLines(t)))
+  for (const t of hits) out.push(...(await trailLines(t).catch(() => [] as [number, number][][])))
   return out
+}
+
+/** Load every available state's list (offline: the kept ones). */
+export async function ensureIndexes(): Promise<void> {
+  await loadAvailableIndexes(await loadStates())
+}
+
+/** A trail's list entry, if its state's list is loaded. */
+export function entryOf(id: string): TrailEntry | undefined {
+  return byId.get(id)
+}
+
+/** One download square's trail lines (from the device when kept). */
+export function cellLines(key: string): Promise<Record<string, [number, number][][]>> {
+  if (!cells.has(key)) {
+    const p = getJSON<Record<string, [number, number][][]>>(`cells/${key}.json`)
+    cells.set(key, p)
+    p.catch(() => cells.delete(key))
+  }
+  return cells.get(key)!
 }

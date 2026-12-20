@@ -14,29 +14,39 @@ export const TRAIL_LAYER = { line: 'lha-trails', casing: 'lha-trails-casing', pi
 /** Our own overlays go above the trails, so waypoints and tracks stay on top. */
 const BELOW = 'lha-tracks-casing'
 
-export function showTrailsLayer(map: MLMap, on: boolean): void {
+/**
+ * Add or remove the trails layer. 'online' reads the PMTiles file from the server;
+ * 'device' draws trails of the states kept on this device (see setDeviceTrails).
+ */
+export function showTrailsLayer(map: MLMap, on: boolean, mode: 'online' | 'device' = 'online'): void {
   if (!on) {
     for (const id of Object.values(TRAIL_LAYER)) if (map.getLayer(id)) map.removeLayer(id)
     if (map.getSource(SOURCE)) map.removeSource(SOURCE)
     return
   }
   if (map.getSource(SOURCE)) return
-  if (!protocolAdded) {
-    maplibregl.addProtocol('pmtiles', new Protocol().tile)
-    protocolAdded = true
+  if (mode === 'online') {
+    if (!protocolAdded) {
+      maplibregl.addProtocol('pmtiles', new Protocol().tile)
+      protocolAdded = true
+    }
+    map.addSource(SOURCE, {
+      type: 'vector',
+      url: `pmtiles://${TRAILS_BASE_URL}trails.pmtiles`,
+      attribution: TRAILS_ATTRIBUTION,
+    })
+  } else {
+    map.addSource(SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: TRAILS_ATTRIBUTION })
   }
-  map.addSource(SOURCE, {
-    type: 'vector',
-    url: `pmtiles://${TRAILS_BASE_URL}trails.pmtiles`,
-    attribution: TRAILS_ATTRIBUTION,
-  })
+  // A GeoJSON source has no layers inside it, so 'source-layer' is left out then.
+  const sl = mode === 'online' ? { 'source-layer': 'trails' } : {}
   const before = map.getLayer(BELOW) ? BELOW : undefined
   map.addLayer(
     {
       id: TRAIL_LAYER.casing,
       type: 'line',
       source: SOURCE,
-      'source-layer': 'trails',
+      ...sl,
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': '#ffffff', 'line-opacity': 0.6, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2, 15, 5] },
     },
@@ -47,7 +57,7 @@ export function showTrailsLayer(map: MLMap, on: boolean): void {
       id: TRAIL_LAYER.line,
       type: 'line',
       source: SOURCE,
-      'source-layer': 'trails',
+      ...sl,
       layout: { 'line-join': 'round' },
       paint: {
         'line-color': '#8a4b0f',
@@ -62,7 +72,7 @@ export function showTrailsLayer(map: MLMap, on: boolean): void {
       id: TRAIL_LAYER.pick,
       type: 'line',
       source: SOURCE,
-      'source-layer': 'trails',
+      ...sl,
       filter: ['==', ['get', 'id'], ''],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': '#ff7a00', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 4, 15, 8] },
@@ -74,7 +84,7 @@ export function showTrailsLayer(map: MLMap, on: boolean): void {
       id: TRAIL_LAYER.label,
       type: 'symbol',
       source: SOURCE,
-      'source-layer': 'trails',
+      ...sl,
       minzoom: 12,
       layout: {
         'symbol-placement': 'line',
@@ -98,4 +108,10 @@ export function filterTrails(map: MLMap, use: string, soloId: string | null, pic
   const filter: FilterSpecification | null = parts.length ? (['all', ...parts] as FilterSpecification) : null
   for (const id of [TRAIL_LAYER.casing, TRAIL_LAYER.line, TRAIL_LAYER.label]) map.setFilter(id, filter)
   map.setFilter(TRAIL_LAYER.pick, ['==', ['get', 'id'], pickedId ?? soloId ?? ''])
+}
+
+/** Device mode: the trail lines to draw (only those near the view are passed in). */
+export function setDeviceTrails(map: MLMap, fc: GeoJSON.FeatureCollection): void {
+  const src = map.getSource(SOURCE) as maplibregl.GeoJSONSource | undefined
+  if (src && 'setData' in src) src.setData(fc)
 }

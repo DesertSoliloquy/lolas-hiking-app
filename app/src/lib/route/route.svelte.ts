@@ -9,6 +9,7 @@ import { fillElevations } from '../geo/elevation'
 import { pathLength } from '../geo/geo'
 import { canUseInternet } from '../settings.svelte'
 import { trailLinesInBox } from '../trails/trails.svelte'
+import { kept } from '../trails/keep.svelte'
 import { ui } from '../ui/state.svelte'
 import { buildGraph, routeAlongTrails, type LonLat } from './trailgraph'
 
@@ -75,8 +76,8 @@ export async function addStop(lon: number, lat: number): Promise<void> {
   const last = route.stops[route.stops.length - 1]
   let leg: LonLat[] | null = null
   if (route.followTrails) {
-    if (!canUseInternet()) {
-      route.note = 'Following trails needs the trail data: turn on "Online". Straight line used.'
+    if (!canUseInternet() && !kept.states.length) {
+      route.note = 'Following trails needs trail data: turn on "Online", or keep a state on this device (Tracks > US trails). Straight line used.'
     } else {
       route.busy = true
       route.note = 'Finding the way along the trails…'

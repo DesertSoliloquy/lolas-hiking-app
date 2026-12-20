@@ -9,6 +9,7 @@ At the end, tippecanoe turns all states into one map layer, trails.pmtiles.
 Runs on GitHub Actions (see .github/workflows/trails.yml); needs tippecanoe.
 """
 import datetime
+import gzip
 import json
 import os
 import subprocess
@@ -62,6 +63,18 @@ def run(out, codes):
                     '--force'] + layers, check=True)
     for p in layers:
         os.remove(p)
+    # Download size of each state for the phone app ("keep on this device"): its list plus
+    # every square holding its trails, gzip-compressed the way the app stores them.
+    for st in states:
+        with open(os.path.join(out, st['code'] + '-index.json'), 'rb') as f:
+            raw = f.read()
+        keys = {t['c'] for t in json.loads(raw)['trails']}
+        total = len(gzip.compress(raw, 6))
+        for k in keys:
+            with open(os.path.join(out, 'cells', k + '.json'), 'rb') as f:
+                total += len(gzip.compress(f.read(), 6))
+        st['bytes'] = total
+        st['squares'] = len(keys)
     with open(os.path.join(out, 'states.json'), 'w') as f:
         json.dump({'built': datetime.date.today().isoformat(),
                    'source': 'USGS National Transportation Dataset (public domain)',
