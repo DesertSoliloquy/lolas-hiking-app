@@ -72,6 +72,8 @@
     }
   })
 
+  const placing = () => ui.mapMode === 'add' || ui.mapMode === 'route'
+
   // USGS Topo has its own contours and shading, so ours are hidden on it.
   const ownTerrain = (on: boolean) => on && settings.baseMap !== 'usgs-topo'
 
@@ -129,8 +131,9 @@
       ;(window as unknown as Record<string, unknown>).__lhaMap = m
     }
     for (const layer of [LAYER.waypoints, LAYER.tracks, TRAIL_LAYER.line]) {
-      m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))
-      m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ui.mapMode === 'add' ? 'crosshair' : ''))
+      // While placing a waypoint or planning a route, the crosshair stays: a tap places, it never opens.
+      m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = placing() ? 'crosshair' : 'pointer'))
+      m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = placing() ? 'crosshair' : ''))
     }
 
     // On a computer, hovering over a waypoint, track or trail shows its name.
@@ -138,6 +141,7 @@
     if (matchMedia('(hover: hover)').matches) {
       const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'lha-tip' })
       m.on('mousemove', (e) => {
+        if (placing()) return tip.remove() // no name pop-ups while placing a waypoint or a route point
         const layers = [LAYER.waypoints, LAYER.tracks, TRAIL_LAYER.line].filter((l) => m.getLayer(l))
         const r = 6
         const f = m.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers })[0]
