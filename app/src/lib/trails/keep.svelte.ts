@@ -3,8 +3,8 @@
 // gzip-compressed in IndexedDB; removing a state frees every file no other kept state needs.
 
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate'
-import { TRAILS_BASE_URL } from '../config'
+import { gunzipSync, strFromU8 } from 'fflate'
+import { fetchTrailFile, type TrailFile } from './fetchfile'
 
 export interface KeptState {
   code: string
@@ -60,7 +60,7 @@ export async function readKept<T>(path: string): Promise<T | undefined> {
   return v
 }
 
-async function fetchText(path: string, signal: AbortSignal): Promise<string> {
+async function fetchFile(path: string, signal: AbortSignal): Promise<TrailFile> {
   let last: unknown
   for (let attempt = 1; attempt <= 3; attempt++) {
     const ac = new AbortController()
@@ -68,9 +68,7 @@ async function fetchText(path: string, signal: AbortSignal): Promise<string> {
     const onAbort = () => ac.abort()
     signal.addEventListener('abort', onAbort)
     try {
-      const res = await fetch(TRAILS_BASE_URL + path, { signal: ac.signal })
-      if (!res.ok) throw new Error(`Server answered ${res.status} for ${path}`)
-      return await res.text()
+      return await fetchTrailFile(path, ac.signal)
     } catch (e) {
       last = e
       if (signal.aborted) throw new Error('Cancelled.')
@@ -97,13 +95,13 @@ export async function keepState(info: { code: string; name: string; trails: numb
   const job = kept.job
   try {
     const d = await db()
-    const statesText = await fetchText('states.json', signal)
-    const built = (JSON.parse(statesText) as { built?: string }).built ?? ''
-    const indexText = await fetchText(`${info.code}-index.json`, signal)
-    const squares = [...new Set((JSON.parse(indexText) as { trails: { c: string }[] }).trails.map((t) => t.c))]
+    const statesFile = await fetchFile('states.json', signal)
+    const built = (JSON.parse(statesFile.text) as { built?: string }).built ?? ''
+    const indexFile = await fetchFile(`${info.code}-index.json`, signal)
+    const squares = [...new Set((JSON.parse(indexFile.text) as { trails: { c: string }[] }).trails.map((t) => t.c))]
     job.total = squares.length + 1
-    const save = async (path: string, text: string) => {
-      const gz = gzipSync(strToU8(text), { level: 6 })
+    const save = async (path: string, file: TrailFile) => {
+      const gz = file.gz
       await d.put('files', gz, path)
       job.bytes += gz.byteLength
       return gz.byteLength
@@ -113,14 +111,14 @@ export async function keepState(info: { code: string; name: string; trails: numb
     const worker = async () => {
       while (next < squares.length && !signal.aborted) {
         const path = `cells/${squares[next++]}.json`
-        await save(path, await fetchText(path, signal))
+        await save(path, await fetchFile(path, signal))
         job.done++
       }
     }
     await Promise.all(Array.from({ length: 4 }, worker))
     if (signal.aborted) throw new Error('Cancelled.')
-    await save(`${info.code}-index.json`, indexText)
-    await save('states.json', statesText)
+    await save(`${info.code}-index.json`, indexFile)
+    await save('states.json', statesFile)
     job.done++
     parsed.clear()
     await d.put('states', { code: info.code, name: info.name, trails: info.trails, bytes: job.bytes, squares, savedAt: Date.now(), built })

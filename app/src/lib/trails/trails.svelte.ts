@@ -2,7 +2,7 @@
 // Nothing here touches the internet unless the user has turned the trails layer on
 // (Settings, or the US trails list) and then looks at, searches or downloads trails.
 
-import { TRAILS_BASE_URL } from '../config'
+import { fetchTrailFile } from './fetchfile'
 import { blankCategory, blankTrack, data, saveCategory, saveTrack } from '../data/store.svelte'
 import type { TrackPoint } from '../data/types'
 import { terrainElevation } from '../geo/elevation'
@@ -73,9 +73,7 @@ async function getJSON<T>(path: string): Promise<T> {
     if (saved !== undefined) return saved
   }
   if (!canUseInternet()) throw new Error('Not on this device. Turn on "Online" or keep this state on the device.')
-  const res = await fetch(TRAILS_BASE_URL + path, { signal: AbortSignal.timeout(60_000) })
-  if (!res.ok) throw new Error(res.status === 404 ? 'The trail data has not been published yet.' : `Server answered ${res.status}.`)
-  return res.json() as Promise<T>
+  return JSON.parse((await fetchTrailFile(path, AbortSignal.timeout(60_000))).text) as T
 }
 
 export async function loadStates(): Promise<TrailState[]> {

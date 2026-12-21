@@ -5,7 +5,9 @@ Usage: python3 build_all.py OUT_DIR CO NM ...
 
 One state at a time: download its GeoPackage (200 MB to 1 GB), build its trail
 files, then delete the download, so the disk never holds more than one state.
-At the end, tippecanoe turns all states into one map layer, trails.pmtiles.
+At the end, tippecanoe turns all states into one map layer, trails.pmtiles, and the
+lists and squares are gzip-compressed (XX-index.json.gz, cells/*.json.gz).
+Use ALL instead of state codes for every state and DC.
 Runs on GitHub Actions (see .github/workflows/trails.yml); needs tippecanoe.
 """
 import datetime
@@ -78,7 +80,19 @@ def run(out, codes):
     with open(os.path.join(out, 'states.json'), 'w') as f:
         json.dump({'built': datetime.date.today().isoformat(),
                    'source': 'USGS National Transportation Dataset (public domain)',
+                   'format': 2,  # 2: lists and squares are stored as .json.gz
                    'states': states}, f, indent=1)
+    # Store the lists and squares compressed (about a fifth of the size), so all states fit
+    # on GitHub Pages. The app unpacks them itself; states.json stays plain.
+    for folder in (out, os.path.join(out, 'cells')):
+        for name in os.listdir(folder):
+            if name.endswith('.json') and name != 'states.json':
+                path = os.path.join(folder, name)
+                with open(path, 'rb') as f:
+                    raw = f.read()
+                with open(path + '.gz', 'wb') as f:
+                    f.write(gzip.compress(raw, 6, mtime=0))
+                os.remove(path)
     print('Done:', ', '.join(s['code'] for s in states))
 
 
