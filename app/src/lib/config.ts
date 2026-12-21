@@ -17,11 +17,11 @@ export const DEM_MAX_ZOOM = 13
 export const DEM_ATTRIBUTION =
   '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain: Mapzen and others</a>'
 
-// US trails (milestone 3): built from USGS data by .github/workflows/trails.yml.
-// For now it is served with the website on GitHub Pages; later from your own host.
-// The phone apps load them from the website on GitHub Pages, which allows that.
+// US trails: built from USGS data by .github/workflows/trails.yml (release trails-data).
+// The website reads the trails folder beside it (your host, or the GitHub preview).
+// The phone apps read them from your host; trails/.htaccess there allows that.
 export const TRAILS_BASE_URL = Capacitor.isNativePlatform()
-  ? 'https://desertsoliloquy.github.io/lolas-hiking-app/trails/'
+  ? 'https://wherethefuckarewe.com/trails/'
   : new URL('trails/', document.baseURI).href
 export const TRAILS_ATTRIBUTION =
   '<a href="https://www.usgs.gov/national-digital-trails" target="_blank" rel="noopener">Trails: USGS</a>'

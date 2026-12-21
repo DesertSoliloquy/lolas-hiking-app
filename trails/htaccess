@@ -1,0 +1,15 @@
+# Lola's Hiking App: US trail data (copied into the trails folder as .htaccess).
+# Lets the phone apps read these files, and serves the .gz files as they are.
+<IfModule mod_headers.c>
+  Header always set Access-Control-Allow-Origin "*"
+  Header always set Access-Control-Allow-Headers "Range"
+  Header always set Access-Control-Expose-Headers "Content-Length, Content-Range, ETag"
+</IfModule>
+<IfModule mod_mime.c>
+  RemoveEncoding .gz
+  AddType application/gzip .gz
+  AddType application/octet-stream .pmtiles
+</IfModule>
+# Never re-compress the map layer: the app reads parts of it (byte ranges).
+SetEnvIf Request_URI "\.pmtiles$" no-gzip
+Options -Indexes

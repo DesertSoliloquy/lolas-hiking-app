@@ -14,6 +14,7 @@ import datetime
 import gzip
 import json
 import os
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -93,6 +94,7 @@ def run(out, codes):
                 with open(path + '.gz', 'wb') as f:
                     f.write(gzip.compress(raw, 6, mtime=0))
                 os.remove(path)
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'htaccess'), os.path.join(out, '.htaccess'))
     print('Done:', ', '.join(s['code'] for s in states))
 
 

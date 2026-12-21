@@ -88,7 +88,26 @@ about `main.ts`.
    into `public_html`. Delete `website.zip` afterwards.
 4. Open `https://wherethefuckarewe.com`. The map should appear.
 
-To update the website later, repeat steps 1 and 3. The zip also contains the US trails data.
+To update the website later, repeat steps 1 and 3. The website zip does **not** contain the US
+trails; they have their own zip (step 10).
+
+## 10. Put the US trails on your domain
+
+The phone apps download trails from `https://wherethefuckarewe.com/trails/`, and the website on your
+domain reads them from there too. All states together are about 420 MB, in about 2,700 files.
+
+1. In cPanel's left or right column, check **Disk Usage**: you need about 1 GB free (the zip and
+   the unzipped files both exist for a moment).
+2. On GitHub, open **Releases**, then **US trails data**, and download `trails.zip`.
+3. In cPanel > **File Manager** > `public_html`, delete the old `trails` folder if there is one.
+4. Click **Upload** and choose `trails.zip`. Then right-click it, choose **Extract**, and extract it
+   into `public_html`. This makes `public_html/trails`. Delete `trails.zip` afterwards.
+5. Open `https://wherethefuckarewe.com/trails/states.json`. You should see a list of states.
+
+The folder includes a hidden file, `.htaccess`, that lets the phone apps read the trails. File
+Manager hides such files unless you tick **Show Hidden Files** in its **Settings**. Don't delete it.
+
+Repeat this only when the trails are rebuilt (USGS updates its data a few times a year).
 
 ## What the server keeps
 

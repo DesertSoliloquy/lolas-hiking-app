@@ -32,8 +32,11 @@ jobs:
         env:
           STATES: ${{ inputs.states }}
         run: python3 build_all.py "$RUNNER_TEMP/trails" $STATES
-      - name: Pack them
-        run: tar -czf "$RUNNER_TEMP/trails.tar.gz" -C "$RUNNER_TEMP" trails && ls -la "$RUNNER_TEMP/trails.tar.gz"
+      - name: Pack them (tar.gz for the website workflow, zip for your own host)
+        run: |
+          tar -czf "$RUNNER_TEMP/trails.tar.gz" -C "$RUNNER_TEMP" trails
+          (cd "$RUNNER_TEMP" && zip -q -0 -r trails.zip trails)
+          ls -la "$RUNNER_TEMP/trails.tar.gz" "$RUNNER_TEMP/trails.zip"
       - name: Replace the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,9 +46,9 @@ jobs:
           du -sh "$RUNNER_TEMP/trails" "$RUNNER_TEMP/trails/"* | sort -h | tail -5
           ls "$RUNNER_TEMP/trails/cells" | wc -l
           gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" "$RUNNER_TEMP/trails.tar.gz" \
+          gh release create "$TAG" "$RUNNER_TEMP/trails.tar.gz" "$RUNNER_TEMP/trails.zip" \
             --title "US trails data" \
-            --notes "Built from the USGS National Transportation Dataset (public domain) for: $STATES" \
+            --notes "Built from the USGS National Transportation Dataset (public domain) for: $STATES. For your own host: unzip trails.zip into public_html (see server/README.md)." \
             --latest=false
       - name: Publish the website again with the new trails
         if: inputs.tag == 'trails-data'

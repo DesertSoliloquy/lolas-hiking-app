@@ -46,7 +46,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd dist && zip -qr "$RUNNER_TEMP/website.zip" .)
+          # Without trails/: that is large and has its own zip (release trails-data, trails.zip).
+          (cd dist && zip -qr "$RUNNER_TEMP/website.zip" . -x 'trails/*')
           ls -la "$RUNNER_TEMP/website.zip"
           if gh release view website >/dev/null 2>&1; then
             gh release upload website "$RUNNER_TEMP/website.zip" --clobber
