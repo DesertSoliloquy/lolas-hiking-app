@@ -10,6 +10,10 @@ on:
         description: 'State codes, separated by spaces (for example: CO NM UT)'
         required: true
         default: 'CO NM'
+      tag:
+        description: 'Release to store it in (trails-data is the one the website uses)'
+        required: false
+        default: 'trails-data'
 
 permissions:
   contents: write
@@ -30,17 +34,21 @@ jobs:
         run: python3 build_all.py "$RUNNER_TEMP/trails" $STATES
       - name: Pack them
         run: tar -czf "$RUNNER_TEMP/trails.tar.gz" -C "$RUNNER_TEMP" trails && ls -la "$RUNNER_TEMP/trails.tar.gz"
-      - name: Replace the trails-data release
+      - name: Replace the release
         env:
           GH_TOKEN: ${{ github.token }}
           STATES: ${{ inputs.states }}
+          TAG: ${{ inputs.tag }}
         run: |
-          gh release delete trails-data --yes --cleanup-tag || true
-          gh release create trails-data "$RUNNER_TEMP/trails.tar.gz" \
+          du -sh "$RUNNER_TEMP/trails" "$RUNNER_TEMP/trails/"* | sort -h | tail -5
+          ls "$RUNNER_TEMP/trails/cells" | wc -l
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" "$RUNNER_TEMP/trails.tar.gz" \
             --title "US trails data" \
             --notes "Built from the USGS National Transportation Dataset (public domain) for: $STATES" \
             --latest=false
       - name: Publish the website again with the new trails
+        if: inputs.tag == 'trails-data'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --ref main

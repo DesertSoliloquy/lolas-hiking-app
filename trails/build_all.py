@@ -85,4 +85,7 @@ def run(out, codes):
 if __name__ == '__main__':
     if len(sys.argv) < 3:
         sys.exit(__doc__)
-    run(sys.argv[1], sys.argv[2:])
+    codes = sys.argv[2:]
+    if [c.upper() for c in codes] == ['ALL']:
+        codes = sorted(STATES)
+    run(sys.argv[1], codes)
