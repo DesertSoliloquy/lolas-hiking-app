@@ -18,6 +18,7 @@ export const LAYER = {
   accuracy: 'lha-accuracy',
   accuracyEdge: 'lha-accuracy-edge',
   position: 'lha-position',
+  heading: 'lha-heading',
   recording: 'lha-recording',
 } as const
 
@@ -118,6 +119,42 @@ export function addOverlays(map: MLMap): void {
     source: 'lha-position',
     paint: { 'circle-radius': 7, 'circle-color': '#2f6fd6', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 },
   })
+  if (!map.hasImage('lha-heading-arrow')) map.addImage('lha-heading-arrow', headingArrow(), { pixelRatio: 2 })
+  map.addLayer({
+    id: LAYER.heading,
+    type: 'symbol',
+    source: 'lha-position',
+    filter: ['has', 'heading'],
+    layout: {
+      'icon-image': 'lha-heading-arrow',
+      'icon-rotate': ['get', 'heading'],
+      'icon-rotation-alignment': 'map',
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
+  })
+}
+
+/** A blue wedge pointing up, with the position dot in its middle: shows which way the phone faces. */
+function headingArrow(): ImageData {
+  const size = 128
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  const g = c.getContext('2d')!
+  const m = size / 2
+  g.beginPath()
+  g.moveTo(m, 6)
+  g.lineTo(m + 24, m - 14)
+  g.lineTo(m, m - 24)
+  g.lineTo(m - 24, m - 14)
+  g.closePath()
+  g.fillStyle = '#2f6fd6'
+  g.strokeStyle = '#ffffff'
+  g.lineWidth = 4
+  g.lineJoin = 'round'
+  g.stroke()
+  g.fill()
+  return g.getImageData(0, 0, size, size)
 }
 
 export function setWaypoints(map: MLMap, waypoints: Waypoint[], picked: string[]): void {
@@ -166,9 +203,15 @@ export function circlePolygon(lat: number, lon: number, radius: number): Feature
   return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [coords] }, properties: {} }
 }
 
-export function setPosition(map: MLMap, pos: { lat: number; lon: number; accuracy: number | null } | null): void {
+export function setPosition(
+  map: MLMap,
+  pos: { lat: number; lon: number; accuracy: number | null } | null,
+  heading: number | null = null,
+): void {
   src(map, 'lha-position')?.setData(
-    pos ? { type: 'Feature', geometry: { type: 'Point', coordinates: [pos.lon, pos.lat] }, properties: {} } : EMPTY,
+    pos
+      ? { type: 'Feature', geometry: { type: 'Point', coordinates: [pos.lon, pos.lat] }, properties: heading == null ? {} : { heading } }
+      : EMPTY,
   )
   src(map, 'lha-accuracy')?.setData(pos && pos.accuracy ? circlePolygon(pos.lat, pos.lon, pos.accuracy) : EMPTY)
 }

@@ -30,8 +30,10 @@
     "@capacitor/core": "^9.2.0",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.2",
+    "@capgo/capacitor-compass": "^9.0.2",
     "fflate": "^0.8.4",
     "idb": "^8.0.4",
+    "magvar": "^2.2.0",
     "maplibre-contour": "^0.2.0",
     "maplibre-gl": "^6.22.0",
     "pmtiles": "^4.5.0"

@@ -23,6 +23,7 @@
   import { ui } from '../ui/state.svelte'
   import { openNewWaypoint, openTrack, openWaypoint } from '../ui/editors.svelte'
   import { gps, recorder } from '../gps/gps.svelte'
+  import { compass, trueHeading } from '../gps/compass.svelte'
   import { simplifyToLimit } from '../geo/geo'
   import { terrainElevation } from '../geo/elevation'
   import type { Track } from '../data/types'
@@ -234,11 +235,11 @@
       if (!ready && !loadError) loadError = e.error?.message ?? 'The map could not load.'
     })
 
-    m.on('load', () => (center = [m.getCenter().lng, m.getCenter().lat]))
+    m.on('load', () => (ui.mapCenter = center = [m.getCenter().lng, m.getCenter().lat]))
     m.on('moveend', () => {
       if (settings.showTrails && trailsMode() === 'device') refreshDeviceTrails(m)
       const c = m.getCenter()
-      center = [c.lng, c.lat]
+      ui.mapCenter = center = [c.lng, c.lat]
       localStorage.setItem(
         VIEW_KEY,
         JSON.stringify({ center: [c.lng, c.lat], zoom: m.getZoom(), bearing: m.getBearing() }),
@@ -369,8 +370,9 @@
 
   $effect(() => {
     const f = gps.fix
+    const h = compass.on && f ? trueHeading(f.lat, f.lon) : null
     void styleGen
-    if (map && ready) setPosition(map, f)
+    if (map && ready) setPosition(map, f, h)
   })
 
   // Phone GPS: move the map to you when the first reading arrives.

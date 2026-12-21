@@ -24,6 +24,8 @@ export const ui = $state({
   /** The US trail open in the trail panel (highlighted on the map). */
   openTrail: null as string | null,
   /** Choosing an area to download for offline use (shown over the map), or null. */
+  /** Centre of the map view [lon, lat], kept up to date by the map. */
+  mapCenter: null as null | [number, number],
   areaPick: null as null | { kind: 'box' } | { kind: 'track'; trackId: string; halfWidthM: number },
 })
 

@@ -12,6 +12,7 @@
     recorder, startAveraging, startRecording, stopRecording, travelHeading, abandonRecording,
     startDeviceGps, stopDeviceGps, openLocationSettings,
   } from '../gps/gps.svelte'
+  import { compass, compassAvailable, declination, magneticHeading, needsCalibration, startCompass, stopCompass, trueHeading } from '../gps/compass.svelte'
   import { bearing, compassPoint, distance } from '../geo/geo'
   import { fmtDistance, fmtDistanceBoth, fmtDuration, fmtSpeedBoth } from '../geo/format'
   import { BASE_MAPS } from '../offline/layers'
@@ -138,6 +139,13 @@
   })
 
   const heading = $derived(recorder.points.length && travelHeading())
+
+  // Compass: true north, using the GPS position (or the map centre) for the declination.
+  const here = $derived(gps.fix ? [gps.fix.lon, gps.fix.lat] : ui.mapCenter)
+  const trueH = $derived(compass.on ? trueHeading(here?.[1] ?? null, here?.[0] ?? null) : null)
+  const magH = $derived(compass.on ? magneticHeading(here?.[1] ?? null, here?.[0] ?? null) : null)
+  const decl = $derived(compass.on && here ? declination(here[1], here[0]) : null)
+  const fmtDecl = (d: number) => `${Math.abs(d).toFixed(1)}° ${d >= 0 ? 'E' : 'W'}`
   const speed = $derived(recorder.points.length ? currentSpeed() : null)
 </script>
 
@@ -149,6 +157,9 @@
   {#if isNative}
     <button class="tool" class:on={gps.source === 'device'} onclick={toggleGps} data-testid="gps-toggle">◉ GPS {gps.source === 'device' ? 'on' : 'off'}</button>
     <button class="tool" class:on={settings.online} onclick={toggleOnline} data-testid="online-toggle">{settings.online ? '☁ Online' : '⨯ Offline'}</button>
+  {/if}
+  {#if compassAvailable}
+    <button class="tool" class:on={compass.on} onclick={() => (compass.on ? stopCompass() : startCompass())} data-testid="compass-toggle">🧭 Compass</button>
   {/if}
   {#if ui.soloTrack}
     <button class="tool" onclick={() => (ui.soloTrack = null)}>Show all tracks</button>
@@ -174,6 +185,23 @@
 {/if}
 
 <div class="panels">
+  {#if compass.on}
+    <div class="panel" data-testid="compass-panel">
+      {#if compass.error}
+        <div class="small">{compass.error}</div>
+      {:else if trueH == null}
+        <div class="small muted">Waiting for the compass…</div>
+      {:else}
+        <div class="heading"><strong data-testid="compass-true">{Math.round(trueH)}° {compassPoint(trueH)}</strong> <span class="small muted">true north</span></div>
+        {#if magH != null && decl != null}
+          <div class="small muted" data-testid="compass-magnetic">Magnetic {Math.round(magH)}° · declination {fmtDecl(decl)}</div>
+        {/if}
+        {#if needsCalibration()}
+          <div class="warn small" data-testid="compass-calibrate">Compass is unsure: move the phone in a figure 8 a few times.</div>
+        {/if}
+      {/if}
+    </div>
+  {/if}
   {#if follow.trackId}
     <div class="panel" class:off={follow.offM != null && follow.offM > OFF_ROUTE_M} data-testid="follow-panel">
       <strong>Following {follow.name}</strong>
@@ -326,6 +354,7 @@
     max-width: 100%;
   }
   .panel progress { width: 100%; }
+  .heading strong { font-size: 1.25rem; }
   .panel.off { border-color: #c62828; box-shadow: 0 0 0 2px #c62828; }
   .warn { color: #c62828; font-weight: 700; }
   .small { font-size: 0.85rem; }
