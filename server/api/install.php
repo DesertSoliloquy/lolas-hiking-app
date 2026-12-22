@@ -40,6 +40,16 @@ if ($ok) {
         }
         $tables = db()->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
         $check('Tables ready: ' . implode(', ', $tables), count(array_intersect(['users', 'tokens', 'records', 'points', 'attempts'], $tables)) === 5);
+        // Rows left behind by accounts deleted before version 0.5.13 (when the host's tables ignored
+        // their links to users). Removed here; the delete action now removes them by name.
+        $gone = 0;
+        foreach (['points', 'records', 'tokens'] as $t) {
+            $gone += q("DELETE t FROM $t t LEFT JOIN users u ON u.id = t.user_id WHERE u.id IS NULL")->rowCount();
+        }
+        $check($gone ? "Removed $gone items left behind by deleted accounts" : 'Nothing left behind by deleted accounts', true);
+        $engines = q("SELECT table_name AS t, engine AS e FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('users','tokens','records','points')")->fetchAll();
+        $notInno = array_column(array_filter($engines, fn($r) => strcasecmp((string) $r['e'], 'InnoDB') !== 0), 't');
+        $check($notInno ? 'Tables not using InnoDB: ' . implode(', ', $notInno) . ' (fine: deleting an account clears every table by name)' : 'Tables use InnoDB', true);
     } catch (Throwable $e) {
         $check('Connected to the database', false, $e->getMessage());
     }

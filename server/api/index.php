@@ -136,7 +136,15 @@ switch ($action) {
         if (!password_verify((string) (input()['password'] ?? ''), $row['pass_hash'])) {
             fail(401, 'Wrong password.');
         }
-        q('DELETE FROM users WHERE id = ?', [$u['id']]); // everything else goes with it
+        // Delete each table's rows by name. The tables' links would do it on their own, but some
+        // hosts make tables that ignore those links, and nothing may be left behind.
+        $uid = (int) $u['id'];
+        db()->beginTransaction();
+        q('DELETE FROM points WHERE user_id = ?', [$uid]);
+        q('DELETE FROM records WHERE user_id = ?', [$uid]);
+        q('DELETE FROM tokens WHERE user_id = ?', [$uid]);
+        q('DELETE FROM users WHERE id = ?', [$uid]);
+        db()->commit();
         send_json(['ok' => true, 'message' => 'Your account and everything stored with it are deleted.']);
 
     // ---------------- sync ----------------
