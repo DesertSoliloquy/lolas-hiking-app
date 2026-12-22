@@ -1,0 +1,103 @@
+# Builds the iPhone app on GitHub's Mac machines and sends it to TestFlight.
+# Runs on every change to the app, or by hand: Actions > "iPhone app" > Run workflow.
+#
+# Without Apple secrets it only checks that the app compiles (nothing is signed or uploaded).
+# With these four secrets (Settings > Secrets and variables > Actions) it signs the app and uploads
+# it to App Store Connect, where it appears in TestFlight after Apple processes it (about 15 minutes):
+#   APPLE_TEAM_ID           10 characters, from developer.apple.com > Account > Membership details
+#   APPSTORE_KEY_ID         the Key ID of an App Store Connect API key (role: App Manager)
+#   APPSTORE_ISSUER_ID      the Issuer ID shown above the list of API keys
+#   APPSTORE_KEY_P8         the whole text of the downloaded AuthKey_XXXXXXXXXX.p8 file
+# See IOS.md for the steps.
+name: iPhone app
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    env:
+      HAS_KEY: ${{ secrets.APPSTORE_KEY_P8 != '' && secrets.APPLE_TEAM_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Version numbers
+        run: |
+          echo "LHA_BUILD=${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "LHA_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+          xcodebuild -version
+
+      - name: Check that it compiles (no Apple secrets yet)
+        if: env.HAS_KEY != 'true'
+        working-directory: app/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          test "${PIPESTATUS[0]}" -eq 0
+          echo "::notice::The iPhone app compiles. Add the Apple secrets (IOS.md) to send it to TestFlight."
+
+      - name: Sign and upload to TestFlight
+        if: env.HAS_KEY == 'true'
+        working-directory: app/ios/App
+        env:
+          KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          KEY_ID="$(printf '%s' "$KEY_ID" | tr -d ' \r\n')"
+          ISSUER_ID="$(printf '%s' "$ISSUER_ID" | tr -d ' \r\n')"
+          TEAM_ID="$(printf '%s' "$TEAM_ID" | tr -d ' \r\n')"
+          KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          printf '%s\n' "$KEY_P8" | tr -d '\r' > "$KEY"
+          grep -q 'BEGIN PRIVATE KEY' "$KEY" || { echo "::error::APPSTORE_KEY_P8 is not the text of the .p8 file. Open the file in TextEdit and paste all of it, including the BEGIN and END lines."; exit 1; }
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
+
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" "${AUTH[@]}" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$LHA_VERSION" CURRENT_PROJECT_VERSION="$LHA_BUILD" \
+            archive | tail -40
+
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
+            "${AUTH[@]}" | tail -40
+          rm -f "$KEY"
+          echo "::notice::Build $LHA_VERSION ($LHA_BUILD) sent to App Store Connect. It appears in TestFlight after Apple processes it."
