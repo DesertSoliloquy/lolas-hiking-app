@@ -10,6 +10,33 @@
   <!-- David: replace this paragraph with Lola's story. -->
   <p class="placeholder">Lola's story goes here.</p>
 
+  <h2>Read this before you hike</h2>
+  <div class="warning" data-testid="disclaimer">
+    <p>
+      <strong>Do not rely on this app to find your way.</strong> It is a helper, not a navigation device.
+      Carry a paper map of the area and a baseplate compass, and know how to use them together
+      before you set out. Practice at home and on easy trails first.
+    </p>
+    <p>Phones and apps fail in the backcountry, often when you need them most:</p>
+    <ul>
+      <li>Batteries die, faster in cold weather and when GPS is on all day.</li>
+      <li>Phones break, get wet, overheat or get lost.</li>
+      <li>GPS can be off by tens of meters or more in canyons, under trees and near cliffs, and the circle shown around your position is only an estimate.</li>
+      <li>A phone compass is easily thrown off by metal, magnets, cases and electronics.</li>
+      <li>Maps and trail lines can be out of date or simply wrong. Trails get moved, closed or washed out; roads and bridges disappear. Trust the signs and the land manager over the app.</li>
+      <li>Areas you didn't download won't show with no signal, and there is usually no signal.</li>
+    </ul>
+    <p>
+      Tell someone your route and when you'll be back. Carry the Ten Essentials. A phone is not an
+      emergency beacon: for real trouble far from cell service, carry a personal locator beacon or
+      satellite messenger. In an emergency, call 911 if you can.
+    </p>
+    <p>
+      This app is free and provided "as is", without any warranty (see the MIT
+      license on GitHub). You alone are responsible for your safety and your decisions outdoors.
+    </p>
+  </div>
+
   <h2>What this app promises</h2>
   <ul>
     <li><strong>No data collection.</strong> No analytics, no ads, no tracking. Your waypoints and tracks stay on your device unless you choose to sync them.</li>
@@ -25,6 +52,18 @@
     <li>Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></li>
     <li>Map tiles by <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></li>
     <li>Elevation data: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">Terrain Tiles on AWS</a> (<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen and sources</a>)</li>
+    <li>USGS Topo, USGS Imagery and US trails: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">U.S. Geological Survey, The National Map</a> and USDA NAIP (public domain)</li>
+    <li>Magnetic declination: <a href="https://www.ncei.noaa.gov/products/world-magnetic-model" target="_blank" rel="noopener">World Magnetic Model</a> (NOAA and the British Geological Survey)</li>
     <li>Map engine: <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>; contour lines: <a href="https://github.com/onthegomap/maplibre-contour" target="_blank" rel="noopener">maplibre-contour</a></li>
   </ul>
 </article>
+
+<style>
+  .warning {
+    border: 2px solid #c62828;
+    border-radius: 10px;
+    padding: 4px 16px;
+    background: #fff6f5;
+  }
+  .warning ul { padding-left: 1.2rem; }
+</style>

@@ -4,7 +4,7 @@ import type { StyleSpecification } from 'maplibre-gl'
 // To switch map providers later, change these lines only.
 
 export const APP_NAME = "Lola's Hiking App"
-export const APP_VERSION = '0.5.13 (milestone 5: offline maps, route planning, compass)'
+export const APP_VERSION = '0.5.14 (milestone 5: offline maps, route planning, compass)'
 
 // OpenFreeMap: free, no key, no guarantee. https://openfreemap.org/tos/
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
