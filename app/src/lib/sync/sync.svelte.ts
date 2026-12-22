@@ -131,6 +131,15 @@ export async function signOut(): Promise<void> {
   })
 }
 
+/** After this device's data is wiped: the next sync downloads everything again. */
+export function resetSyncPosition(): void {
+  if (!account.saved) return
+  account.saved.since = 0
+  account.saved.sentUpTo = 0
+  account.saved.pointsSent = {}
+  persist()
+}
+
 export async function deleteAccount(password: string): Promise<string> {
   return withBusy('Deleting…', async () => {
     const r = await call<{ message: string }>('delete', { password })

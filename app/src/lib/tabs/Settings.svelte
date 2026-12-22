@@ -1,6 +1,9 @@
 <script lang="ts">
   import { settings, saveSettings } from '../settings.svelte'
-  import { data, getTrackPoints, restoreAll } from '../data/store.svelte'
+  import { data, getTrackPoints, restoreAll, wipeAllLocal } from '../data/store.svelte'
+  import { confirmDialog } from '../ui/dialogs.svelte'
+  import { resetSyncPosition } from '../sync/sync.svelte'
+  import { isNative } from '../platform'
   import { gps, startSimulator, stopSimulator } from '../gps/gps.svelte'
   import { toast, ui } from '../ui/state.svelte'
 
@@ -33,6 +36,19 @@
     } catch (err) {
       toast(`Could not restore: ${(err as Error).message}`)
     }
+  }
+
+  async function wipe() {
+    const ok = await confirmDialog({
+      title: 'Delete everything on this device?',
+      message: `All ${data.waypoints.length} waypoints, ${data.tracks.length} tracks and ${data.categories.length} categories here will be deleted. Make a backup first if you may want them back. This cannot be undone.`,
+      confirmLabel: 'Delete everything',
+      danger: true,
+    })
+    if (ok !== true) return
+    const n = await wipeAllLocal()
+    resetSyncPosition() // if signed in, the next sync brings the server's copies back
+    toast(`Deleted ${n} ${n === 1 ? 'item' : 'items'} from this device.`)
   }
 </script>
 
@@ -100,6 +116,17 @@
     <legend>Backup</legend>
     <p class="muted small">"Backup" on the Waypoints tab saves everything to one file. Restore it here, on this or another device.</p>
     <label class="btn">Restore a backup<input type="file" accept=".json" onchange={restore} hidden /></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Delete from this device</legend>
+    <p class="muted small">
+      Deletes every waypoint, track and category kept {isNative ? 'in this app' : 'in this browser'}.
+      Your sync account and anything on the server stay. Downloaded maps and kept US trail states stay too.
+    </p>
+    <button class="btn danger" onclick={wipe} disabled={!data.waypoints.length && !data.tracks.length && !data.categories.length} data-testid="wipe-local">
+      Delete all my waypoints and tracks here…
+    </button>
   </fieldset>
 
   <p class="muted">More settings (orientation lock, keep screen on, coordinate formats) arrive with the phone apps.</p>

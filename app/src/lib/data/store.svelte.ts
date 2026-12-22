@@ -228,6 +228,26 @@ export async function deleteTracks(ids: string[], onProgress?: (done: number) =>
 }
 
 /** Everything, for the full backup. Includes deletion markers so a restore keeps them. */
+/**
+ * Delete every waypoint, track and category kept on this device (also the sync markers).
+ * Offline map areas and kept US trail states are not touched. Returns how many items were removed.
+ */
+export async function wipeAllLocal(): Promise<number> {
+  const n = data.waypoints.length + data.tracks.length + data.categories.length
+  const d = await db()
+  const tx = d.transaction(['categories', 'waypoints', 'tracks', 'trackPoints'], 'readwrite')
+  await Promise.all([
+    tx.objectStore('categories').clear(),
+    tx.objectStore('waypoints').clear(),
+    tx.objectStore('tracks').clear(),
+    tx.objectStore('trackPoints').clear(),
+    tx.done,
+  ])
+  await loadAll()
+  data.pointsVersion++
+  return n
+}
+
 export async function dumpAll() {
   const d = await db()
   const [categories, waypoints, tracks, trackPoints] = await Promise.all([

@@ -4,6 +4,7 @@
   import { fmtDateTime } from '../geo/format'
   import { confirmDialog } from '../ui/dialogs.svelte'
   import { toast } from '../ui/state.svelte'
+  import { wipeAllLocal } from '../data/store.svelte'
   import {
     account, deleteAccount, forgotPassword, register, resendEmail, ServerError, signIn, signOut, syncNow,
   } from '../sync/sync.svelte'
@@ -53,17 +54,26 @@
       if (r.problems.length) error = `Some tracks did not sync: ${r.problems.join(' ')}`
     })
 
+  let alsoLocal = $state(false)
+
   async function doDelete() {
     const ok = await confirmDialog({
       title: 'Delete your account?',
-      message: 'Your account and every waypoint and track stored on the server will be deleted. The copies on this device stay. This cannot be undone.',
+      message: alsoLocal
+        ? 'Your account and every waypoint and track stored on the server will be deleted, and so will every waypoint, track and category on this device. This cannot be undone.'
+        : 'Your account and every waypoint and track stored on the server will be deleted. The copies on this device stay. This cannot be undone.',
       confirmLabel: 'Delete account',
       danger: true,
     })
     if (ok !== true) return
     await run(async () => {
       note = await deleteAccount(delPassword)
+      if (alsoLocal) {
+        const n = await wipeAllLocal()
+        note += ` ${n} ${n === 1 ? 'item was' : 'items were'} deleted from this device too.`
+      }
       delPassword = ''
+      alsoLocal = false
       showDelete = false
     })
   }
@@ -128,6 +138,7 @@
     {#if account.saved}
       {#if showDelete}
         <label class="field">Your password <input type="password" bind:value={delPassword} autocomplete="current-password" /></label>
+        <label class="also"><input type="checkbox" bind:checked={alsoLocal} data-testid="delete-also-local" /> Also delete all waypoints, tracks and categories on this device</label>
         <button class="btn danger" onclick={doDelete} disabled={!delPassword}>Delete my account</button>
       {:else}
         <button class="btn danger" onclick={() => (showDelete = true)}>Delete account…</button>
@@ -137,6 +148,7 @@
 </article>
 
 <style>
+  .also { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 0.75rem; }
   .error {
     border-color: #d62828;
   }
