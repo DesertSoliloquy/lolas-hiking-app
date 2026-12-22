@@ -150,6 +150,15 @@
 </script>
 
 <div class="tools" class:recording={recorder.active}>
+  <button class="tool fold" onclick={() => { settings.toolsHidden = !settings.toolsHidden; saveSettings() }}
+    title={settings.toolsHidden ? 'Show the map tools' : 'Hide the map tools'} aria-expanded={!settings.toolsHidden} data-testid="tools-toggle">
+    {settings.toolsHidden ? '☰ Tools' : '✕'}
+  </button>
+  {#if settings.toolsHidden}
+    {#if recorder.active}
+      <button class="tool stop" onclick={() => { endCaption = ''; trackName = ''; askStop = true }}>■ Stop track</button>
+    {/if}
+  {:else}
   <button class="tool" class:on={ui.mapMode === 'add'} onclick={() => setMode('add')} data-testid="add-waypoint">＋ Waypoint</button>
   <button class="tool" class:on={ui.mapMode === 'measure'} onclick={() => setMode('measure')} data-testid="measure">⇔ Measure</button>
   <button class="tool" class:on={route.active} onclick={() => (route.active ? endRoute() : startRoute())} data-testid="plan-route">✎ Route</button>
@@ -177,6 +186,7 @@
     <button class="tool" onclick={() => (averaging.active ? cancelAveraging() : (askAverage = true))} data-testid="average">
       {averaging.active ? '✕ Stop averaging' : '◎ Average'}
     </button>
+  {/if}
   {/if}
 </div>
 
@@ -316,6 +326,7 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
     cursor: pointer;
   }
+  .tool.fold { font-weight: 600; }
   .tool.on { background: var(--accent); color: #fff; border-color: var(--accent); }
   .tool.rec { color: #c62828; font-weight: 600; }
   .tool.stop { background: #c62828; color: #fff; border-color: #c62828; font-weight: 600; }

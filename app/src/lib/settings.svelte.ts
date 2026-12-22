@@ -29,6 +29,8 @@ export interface Settings {
   deviceGps: boolean
   /** The map under your waypoints and tracks: OpenFreeMap, USGS Topo or USGS aerial photos. */
   baseMap: BaseMap
+  /** The map's tool buttons are folded away behind one "Tools" button (for small screens). */
+  toolsHidden: boolean
 }
 
 const KEY = 'lha.settings.v1'
@@ -46,6 +48,7 @@ const defaults: Settings = {
   online: !isNative,
   deviceGps: false,
   baseMap: 'ofm',
+  toolsHidden: false,
 }
 
 function load(): Settings {
