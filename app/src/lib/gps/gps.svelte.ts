@@ -321,7 +321,31 @@ export async function startDeviceGps(): Promise<void> {
   gps.source = 'device'
   gps.deviceStatus = 'Waiting for the first GPS reading…'
   const bg = await plugin()
-  watcherId = await bg.addWatcher(
+  try {
+    watcherId = await addDeviceWatcher(bg)
+  } catch (e) {
+    gps.deviceStatus = `GPS could not start: ${e instanceof Error ? e.message : String(e)}`
+    return
+  }
+  lastDevicePoll = 0
+  deviceTimer = setInterval(deviceTick, 1000)
+  // Some phones never deliver a reading from the first start right after the permission
+  // question. If nothing has arrived after 15 seconds, start the GPS once more.
+  clearTimeout(retryTimer)
+  retryTimer = setTimeout(async () => {
+    if (gps.source !== 'device' || deviceFix || !watcherId) return
+    const old = watcherId
+    try {
+      await bg.removeWatcher({ id: old })
+      if (watcherId === old) watcherId = await addDeviceWatcher(bg)
+    } catch { /* keep waiting on the first one */ }
+  }, 15_000)
+}
+
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+
+function addDeviceWatcher(bg: BgPlugin): Promise<string> {
+  return bg.addWatcher(
     {
       backgroundTitle: "Lola's Hiking App is using GPS",
       backgroundMessage: 'Turn GPS off in the app to stop.',
@@ -349,8 +373,6 @@ export async function startDeviceGps(): Promise<void> {
       gps.fix = { ...deviceFix } // the map shows every reading
     },
   )
-  lastDevicePoll = 0
-  deviceTimer = setInterval(deviceTick, 1000)
 }
 
 function deviceTick(): void {
@@ -367,6 +389,7 @@ function deviceTick(): void {
 export async function stopDeviceGps(): Promise<void> {
   if (gps.source !== 'device' && !watcherId) return
   clearInterval(deviceTimer)
+  clearTimeout(retryTimer)
   deviceTimer = undefined
   if (recorder.active) await stopRecording()
   cancelAveraging()

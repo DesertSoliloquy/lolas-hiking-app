@@ -1,0 +1,38 @@
+diff --git a/node_modules/@capacitor-community/background-geolocation/Package.swift b/node_modules/@capacitor-community/background-geolocation/Package.swift
+index 0504190..6770419 100644
+--- a/node_modules/@capacitor-community/background-geolocation/Package.swift
++++ b/node_modules/@capacitor-community/background-geolocation/Package.swift
+@@ -11,7 +11,7 @@ let package = Package(
+         )
+     ],
+     dependencies: [
+-        .package(name: "capacitor-ios", path: "example/ios/App/CapApp-SPM/symlinks/capacitor-ios")
++        .package(name: "capacitor-ios", path: "../../../ios/App/CapApp-SPM/symlinks/capacitor-ios")
+     ],
+     targets: [
+         .target(
+diff --git a/node_modules/@capacitor-community/background-geolocation/ios/Plugin/Swift/Plugin.swift b/node_modules/@capacitor-community/background-geolocation/ios/Plugin/Swift/Plugin.swift
+index d4a5965..8269ca7 100644
+--- a/node_modules/@capacitor-community/background-geolocation/ios/Plugin/Swift/Plugin.swift
++++ b/node_modules/@capacitor-community/background-geolocation/ios/Plugin/Swift/Plugin.swift
+@@ -223,6 +223,20 @@ public class BackgroundGeolocation: CAPPlugin,
+         }
+     }
+ 
++    // iOS 14 and later report permission changes here. Newer iOS versions no longer call the
++    // older method below, so without this the watcher never started after the first
++    // permission prompt. (Lola's Hiking App patch.)
++    @available(iOS 14.0, *)
++    public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
++        if manager.authorizationStatus != .notDetermined {
++            if let watcher = self.watchers.first(
++                where: { $0.locationManager == manager }
++            ) {
++                watcher.start()
++            }
++        }
++    }
++
+     public func locationManager(
+         _ manager: CLLocationManager,
+         didChangeAuthorization status: CLAuthorizationStatus
