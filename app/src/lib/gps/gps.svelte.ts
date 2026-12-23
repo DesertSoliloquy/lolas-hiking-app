@@ -395,6 +395,13 @@ export async function startDeviceGps(): Promise<void> {
   }
   lastDevicePoll = 0
   deviceTimer = setInterval(deviceTick, 1000)
+  // No reading at all after a minute: say so plainly (tablets without GPS never get one).
+  clearTimeout(noFixTimer)
+  noFixTimer = setTimeout(() => {
+    if (gps.source === 'device' && !deviceFix && gps.deviceStatus.startsWith('Waiting')) {
+      gps.deviceStatus = 'Still no GPS reading. Go outside with a clear view of the sky. If this device has no GPS (many tablets don\'t), it will never get one.'
+    }
+  }, 60_000)
   // Some phones never deliver a reading from the first start right after the permission
   // question. If nothing has arrived after 15 seconds, start the GPS once more.
   clearTimeout(retryTimer)
@@ -409,6 +416,7 @@ export async function startDeviceGps(): Promise<void> {
 }
 
 let retryTimer: ReturnType<typeof setTimeout> | undefined
+let noFixTimer: ReturnType<typeof setTimeout> | undefined
 
 function addDeviceWatcher(bg: BgPlugin): Promise<string> {
   return bg.addWatcher(
@@ -459,6 +467,7 @@ export async function stopDeviceGps(): Promise<void> {
   if (gps.source !== 'device' && !watcherId) return
   clearInterval(deviceTimer)
   clearTimeout(retryTimer)
+  clearTimeout(noFixTimer)
   stopWebGps()
   gps.deviceDebug = ''
   deviceTimer = undefined

@@ -140,6 +140,15 @@
 
   const heading = $derived(recorder.points.length && travelHeading())
 
+  /** Recording and averaging need a position first. False (with a message) when there is none. */
+  function needFix(): boolean {
+    if (gps.fix) return true
+    toast(gps.source === 'device'
+      ? 'No GPS reading yet. Wait for your position to show on the map. (Some tablets have no GPS at all.)'
+      : 'No GPS reading yet.', 5000)
+    return false
+  }
+
   // Compass: true north, using the GPS position (or the map centre) for the declination.
   const here = $derived(gps.fix ? [gps.fix.lon, gps.fix.lat] : ui.mapCenter)
   const trueH = $derived(compass.on ? trueHeading(here?.[1] ?? null, here?.[0] ?? null) : null)
@@ -180,10 +189,10 @@
     {#if recorder.active}
       <button class="tool stop" onclick={() => { endCaption = ''; trackName = ''; askStop = true }} data-testid="stop-track">■ Stop track</button>
     {:else}
-      <button class="tool rec" onclick={() => { caption = ''; askStart = true }} data-testid="start-track">● Start track</button>
+      <button class="tool rec" onclick={() => { if (needFix()) { caption = ''; askStart = true } }} data-testid="start-track">● Start track</button>
     {/if}
     <button class="tool" onclick={() => { const w = hereWaypoint(); if (w) openNewWaypoint(w); else toast('No GPS reading yet.') }}>⌖ Mark here</button>
-    <button class="tool" onclick={() => (averaging.active ? cancelAveraging() : (askAverage = true))} data-testid="average">
+    <button class="tool" onclick={() => (averaging.active ? cancelAveraging() : needFix() && (askAverage = true))} data-testid="average">
       {averaging.active ? '✕ Stop averaging' : '◎ Average'}
     </button>
   {/if}
