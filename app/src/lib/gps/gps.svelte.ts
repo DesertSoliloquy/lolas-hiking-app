@@ -5,6 +5,7 @@
 
 import { settings } from '../settings.svelte'
 import { platform } from '../platform'
+import { registerPlugin } from '@capacitor/core'
 import { averageReadings, distance, headingFromRecent, type AverageResult, type Reading } from '../geo/geo'
 import { blankWaypoint, blankTrack, saveTrack } from '../data/store.svelte'
 import type { TrackPoint, Waypoint } from '../data/types'
@@ -357,9 +358,14 @@ interface BgPlugin {
   openSettings(): Promise<void>
 }
 
-async function plugin(): Promise<BgPlugin> {
-  const { registerPlugin } = await import('@capacitor/core')
-  return registerPlugin<BgPlugin>('BackgroundGeolocation')
+// Registered once, and handed out directly. Never return the plugin from an async function:
+// Capacitor's plugin object answers to every name, including "then", so `await` would treat it
+// as a promise, call a native "then" method that doesn't exist, and wait forever. That is
+// exactly what kept the phone GPS from ever starting (found on the iPhone, December 2026).
+let bgPlugin: BgPlugin | null = null
+function plugin(): BgPlugin {
+  bgPlugin ??= registerPlugin<BgPlugin>('BackgroundGeolocation')
+  return bgPlugin
 }
 
 /**
@@ -375,7 +381,7 @@ export async function startDeviceGps(): Promise<void> {
   counts.plugin = counts.web = 0
   counts.pluginErr = counts.webErr = ''
   startWebGps()
-  const bg = await plugin()
+  const bg = plugin()
   try {
     watcherId = await addDeviceWatcher(bg)
     showDebug()
@@ -456,7 +462,7 @@ export async function stopDeviceGps(): Promise<void> {
   const id = watcherId
   watcherId = null
   deviceFix = null
-  if (id) await (await plugin()).removeWatcher({ id })
+  if (id) await plugin().removeWatcher({ id })
   if (gps.source === 'device') {
     gps.source = 'none'
     gps.fix = null
@@ -465,5 +471,5 @@ export async function stopDeviceGps(): Promise<void> {
 }
 
 export async function openLocationSettings(): Promise<void> {
-  await (await plugin()).openSettings()
+  await plugin().openSettings()
 }
