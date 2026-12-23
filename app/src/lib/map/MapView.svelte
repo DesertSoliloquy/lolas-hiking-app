@@ -1,6 +1,6 @@
 <script lang="ts">
   // The map. It stays loaded while other tabs are open, so switching tabs is instant.
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import * as maplibregl from 'maplibre-gl'
   import type { Map as MLMap, ErrorEvent } from 'maplibre-gl'
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -20,7 +20,7 @@
   import { kept, loadKept } from '../trails/keep.svelte'
   import { cellLines, ensureIndexes, entryOf, USES } from '../trails/trails.svelte'
   import { data, getTrackPoints, blankWaypoint } from '../data/store.svelte'
-  import { ui } from '../ui/state.svelte'
+  import { toast, ui } from '../ui/state.svelte'
   import { openNewWaypoint, openTrack, openWaypoint } from '../ui/editors.svelte'
   import { gps, recorder } from '../gps/gps.svelte'
   import { compass, trueHeading } from '../gps/compass.svelte'
@@ -190,6 +190,8 @@
     map = m
 
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
+    m.addControl(meControl(), 'top-right')
+    m.on('dragstart', () => (followMe = false)) // moving the map by hand stops following
     scale = new maplibregl.ScaleControl({ unit: settings.units, maxWidth: 120 })
     m.addControl(scale, 'bottom-left')
 
@@ -368,6 +370,63 @@
     ).then((list) => setTracks(m, list))
   })
 
+  // ----- "Go to my location": centre on the GPS position, then keep following it until
+  // the map is dragged. Works with the phone GPS and with the simulator.
+  let followMe = $state(false)
+  let meBtn: HTMLButtonElement | null = null
+
+  function goToMe() {
+    const f = gps.fix
+    if (!f || !map) {
+      toast(gps.source === 'none' ? 'Turn on GPS first.' : 'No GPS reading yet.')
+      return
+    }
+    followMe = true
+    map.easeTo({ center: [f.lon, f.lat], zoom: Math.max(map.getZoom(), 15), duration: 600 })
+  }
+
+  function meControl(): maplibregl.IControl {
+    let box: HTMLDivElement
+    return {
+      onAdd() {
+        box = document.createElement('div')
+        box.className = 'maplibregl-ctrl maplibregl-ctrl-group'
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.className = 'lha-me'
+        b.title = 'Go to my location'
+        b.setAttribute('aria-label', 'Go to my location')
+        b.dataset.testid = 'go-me'
+        b.innerHTML =
+          '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/>' +
+          '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/>' +
+          '<path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>'
+        b.onclick = goToMe
+        meBtn = b
+        box.appendChild(b)
+        return box
+      },
+      onRemove() {
+        box.remove()
+        meBtn = null
+      },
+    }
+  }
+
+  $effect(() => {
+    const on = followMe // read first, so the effect always depends on it
+    meBtn?.classList.toggle('on', on)
+  })
+
+  // Each new reading moves the map along, unless it is still flying there.
+  $effect(() => {
+    const f = gps.fix
+    untrack(() => {
+      if (!f) followMe = false
+      else if (followMe && map && !map.isMoving()) map.easeTo({ center: [f.lon, f.lat], duration: 500 })
+    })
+  })
+
   $effect(() => {
     const f = gps.fix
     const h = compass.on && f ? trueHeading(f.lat, f.lon) : null
@@ -428,6 +487,8 @@
 {/if}
 
 <style>
+  :global(.lha-me) { display: flex; align-items: center; justify-content: center; color: #333; }
+  :global(.lha-me.on) { color: #2f6fd6; }
   .map {
     position: absolute;
     inset: 0;

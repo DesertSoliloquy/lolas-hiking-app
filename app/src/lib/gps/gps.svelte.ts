@@ -296,6 +296,10 @@ let webWatch: number | null = null
 
 function showDebug(): void {
   if (platform !== 'ios') return
+  if (counts.plugin > 0) {
+    gps.deviceDebug = '' // all well: nothing to show
+    return
+  }
   gps.deviceDebug =
     `plugin ${watcherId ? 'on' : 'off'}: ${counts.plugin} readings${counts.pluginErr ? ` (${counts.pluginErr})` : ''}` +
     ` · web: ${webWatch == null ? 'off' : counts.web + ' readings'}${counts.webErr ? ` (${counts.webErr})` : ''}`
@@ -428,6 +432,7 @@ function addDeviceWatcher(bg: BgPlugin): Promise<string> {
       if (!loc) return
       counts.plugin++
       lastPluginFix = Date.now()
+      if (webWatch != null) stopWebGps() // the plugin works: the backup isn't needed
       takeFix({
         lat: loc.latitude,
         lon: loc.longitude,
