@@ -254,6 +254,7 @@
       {:else}
         Phone GPS{#if gps.fix} · ±{fmtDistance(gps.fix.accuracy, settings.units)}{/if} · {settings.pollSeconds ? `track point every ${settings.pollSeconds} s` : 'track points off'}
       {/if}
+      {#if gps.deviceDebug}<div class="small" data-testid="gps-debug">{gps.deviceDebug}</div>{/if}
     </div>
   {/if}
   {#if gps.source === 'simulator'}

@@ -4,6 +4,7 @@
 //  - the phone's own GPS (phone apps only). The website never asks for your location.
 
 import { settings } from '../settings.svelte'
+import { platform } from '../platform'
 import { averageReadings, distance, headingFromRecent, type AverageResult, type Reading } from '../geo/geo'
 import { blankWaypoint, blankTrack, saveTrack } from '../data/store.svelte'
 import type { TrackPoint, Waypoint } from '../data/types'
@@ -20,6 +21,8 @@ export const gps = $state({
   source: 'none' as 'none' | 'simulator' | 'device',
   /** Phone GPS: waiting for the first fix, or a problem to show. */
   deviceStatus: '' as string,
+  /** iPhone: where readings come from, for finding GPS problems (shown under the GPS line). */
+  deviceDebug: '' as string,
   fix: null as Fix | null,
   /** Current time on the GPS clock (simulated time while simulating). */
   now: Date.now(),
@@ -286,6 +289,55 @@ function latest(): Fix | null {
 
 let deviceFix: Fix | null = null
 let watcherId: string | null = null
+const counts = { plugin: 0, web: 0, pluginErr: '', webErr: '' }
+let lastPluginFix = 0
+let webWatch: number | null = null
+
+function showDebug(): void {
+  if (platform !== 'ios') return
+  gps.deviceDebug =
+    `plugin ${watcherId ? 'on' : 'off'}: ${counts.plugin} readings${counts.pluginErr ? ` (${counts.pluginErr})` : ''}` +
+    ` · web: ${webWatch == null ? 'off' : counts.web + ' readings'}${counts.webErr ? ` (${counts.webErr})` : ''}`
+}
+
+function takeFix(f: Fix): void {
+  gps.deviceStatus = ''
+  deviceFix = f
+  gps.fix = { ...f } // the map shows every reading
+  showDebug()
+}
+
+/**
+ * iPhone backup: the web view's own location reading. Works while the app is open; used
+ * when the background plugin delivers nothing (its readings win whenever they come).
+ */
+function startWebGps(): void {
+  if (platform !== 'ios' || webWatch != null || !('geolocation' in navigator)) return
+  webWatch = navigator.geolocation.watchPosition(
+    (p) => {
+      counts.web++
+      if (Date.now() - lastPluginFix < 10_000) return showDebug()
+      takeFix({
+        lat: p.coords.latitude,
+        lon: p.coords.longitude,
+        ele: p.coords.altitude ?? null,
+        accuracy: Math.round(p.coords.accuracy * 10) / 10,
+        time: p.timestamp || Date.now(),
+      })
+    },
+    (e) => {
+      counts.webErr = e.message || `error ${e.code}`
+      showDebug()
+    },
+    { enableHighAccuracy: true, maximumAge: 0 },
+  )
+  showDebug()
+}
+
+function stopWebGps(): void {
+  if (webWatch != null) navigator.geolocation.clearWatch(webWatch)
+  webWatch = null
+}
 let deviceTimer: ReturnType<typeof setInterval> | undefined
 let lastDevicePoll = 0
 
@@ -320,9 +372,13 @@ export async function startDeviceGps(): Promise<void> {
   if (watcherId) return
   gps.source = 'device'
   gps.deviceStatus = 'Waiting for the first GPS reading…'
+  counts.plugin = counts.web = 0
+  counts.pluginErr = counts.webErr = ''
+  startWebGps()
   const bg = await plugin()
   try {
     watcherId = await addDeviceWatcher(bg)
+    showDebug()
   } catch (e) {
     gps.deviceStatus = `GPS could not start: ${e instanceof Error ? e.message : String(e)}`
     return
@@ -355,6 +411,8 @@ function addDeviceWatcher(bg: BgPlugin): Promise<string> {
     },
     (loc, err) => {
       if (err) {
+        counts.pluginErr = err.code ?? err.message ?? 'error'
+        showDebug()
         gps.deviceStatus =
           err.code === 'NOT_AUTHORIZED'
             ? 'The app does not have permission to use your location. Allow it in the phone settings.'
@@ -362,15 +420,15 @@ function addDeviceWatcher(bg: BgPlugin): Promise<string> {
         return
       }
       if (!loc) return
-      gps.deviceStatus = ''
-      deviceFix = {
+      counts.plugin++
+      lastPluginFix = Date.now()
+      takeFix({
         lat: loc.latitude,
         lon: loc.longitude,
         ele: loc.altitude ?? null,
         accuracy: Math.round(loc.accuracy * 10) / 10,
         time: loc.time ?? Date.now(),
-      }
-      gps.fix = { ...deviceFix } // the map shows every reading
+      })
     },
   )
 }
@@ -390,6 +448,8 @@ export async function stopDeviceGps(): Promise<void> {
   if (gps.source !== 'device' && !watcherId) return
   clearInterval(deviceTimer)
   clearTimeout(retryTimer)
+  stopWebGps()
+  gps.deviceDebug = ''
   deviceTimer = undefined
   if (recorder.active) await stopRecording()
   cancelAveraging()
