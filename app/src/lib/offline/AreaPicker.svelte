@@ -21,6 +21,10 @@
   const LINE = 'lha-area-line'
 
   const pick = ui.areaPick!
+  /** The panel, and whether its options are folded away to show more of the map. */
+  let panel: HTMLDivElement | undefined = $state()
+  let folded = $state(false)
+
   let box: Box = $state(initialBox())
   let line: { lat: number; lon: number }[] = $state.raw([])
   let halfWidthM = $state(pick.kind === 'track' ? pick.halfWidthM : 1000)
@@ -38,10 +42,24 @@
     const c = map.getContainer()
     const w = c.clientWidth
     const h = c.clientHeight
-    // Above the panel at the bottom of the screen.
-    const a = map.unproject([w * 0.15, h * 0.12])
-    const b = map.unproject([w * 0.85, h * 0.45])
+    // In the part of the map the panel does not cover.
+    const bottom = panel ? Math.max(h * 0.3, panel.offsetTop - 40) : h * 0.45
+    const a = map.unproject([w * 0.15, Math.min(h * 0.12, bottom * 0.25)])
+    const b = map.unproject([w * 0.85, bottom])
     return [a.lng, b.lat, b.lng, a.lat]
+  }
+
+  // Once the panel is on screen, fit the first box above it.
+  let fitted = false
+  $effect(() => {
+    if (panel && !fitted && pick.kind === 'box') {
+      fitted = true
+      box = initialBox()
+    }
+  })
+
+  function fold(on: boolean) {
+    folded = on
   }
 
   if (pick.kind === 'track') {
@@ -203,7 +221,7 @@
   const unitsKm = (km2: number) => (km2 < 10 ? km2.toFixed(1) : Math.round(km2).toLocaleString())
 </script>
 
-<div class="picker" data-testid="area-picker">
+<div class="picker" class:folded bind:this={panel} data-testid="area-picker">
   {#if offline.job}
     <div class="row"><strong>Downloading "{offline.job.name}"</strong></div>
     <progress max={offline.job.total || 1} value={offline.job.done}></progress>
@@ -212,7 +230,19 @@
       {#if offline.job.failed}, {offline.job.failed} failed{/if}
     </div>
     <button class="btn small" onclick={cancelDownload} data-testid="area-cancel-download">Cancel download</button>
+  {:else if folded}
+    <div class="row">
+      <span class="total" data-testid="area-estimate">About <strong>{formatBytes(totalBytes)}</strong></span>
+      <button class="btn primary small" disabled={!layers.length || tooBig || !est.length} onclick={start} data-testid="area-download">Download</button>
+      <button class="btn small" onclick={() => fold(false)} data-testid="area-unfold">▴ Options</button>
+      <button class="btn small" onclick={close} data-testid="area-close">Cancel</button>
+    </div>
+    {#if tooBig}<p class="small bad">Too big for one download.</p>{/if}
   {:else}
+    <div class="row head">
+      <strong>Download an area</strong>
+      <button class="btn small" onclick={() => fold(true)} data-testid="area-fold">▾ Hide options</button>
+    </div>
     <label class="field">Name <input bind:value={name} data-testid="area-name" /></label>
     {#if pick.kind === 'box'}
       <p class="small muted">Drag the corners to change the area ({unitsKm(boxAreaKm2(box))} km²). <button class="link" onclick={useScreen}>Use the screen</button></p>
@@ -267,6 +297,8 @@
     right: 10px;
     bottom: 46px;
     max-width: 30rem;
+    max-height: 55%;
+    overflow-y: auto;
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 10px;
@@ -277,6 +309,7 @@
     flex-direction: column;
     gap: 6px;
   }
+  .head { justify-content: space-between; }
   .picker progress { width: 100%; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .layers { display: flex; flex-direction: column; gap: 4px; }

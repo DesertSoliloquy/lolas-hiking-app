@@ -37,6 +37,35 @@ export async function loadTile(layer: LayerId, z: number, x: number, y: number, 
   return res.arrayBuffer()
 }
 
+/**
+ * No tile at this zoom on the device: cut the matching corner out of a saved tile up to
+ * 6 levels further out and enlarge it, so the map stays drawn (blurrier) when you zoom in
+ * past the detail you downloaded.
+ */
+async function enlargeFromParent(layer: LayerId, z: number, x: number, y: number): Promise<ArrayBuffer | null> {
+  for (let d = 1; d <= 6 && z - d >= 0; d++) {
+    const px = x >> d, py = y >> d
+    const saved = await getTile(`${layer}/${z - d}/${px}/${py}`)
+    if (!saved?.byteLength) continue
+    try {
+      const img = await createImageBitmap(new Blob([saved]))
+      const n = 2 ** d
+      const size = img.width / n
+      const sx = (x - px * n) * size, sy = (y - py * n) * size
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 256
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(img, sx, sy, size, size, 0, 0, 256, 256)
+      img.close()
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.9))
+      return blob ? await blob.arrayBuffer() : null
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
 let registered = false
 export function registerMapProtocols(): void {
   if (registered) return
@@ -45,8 +74,14 @@ export function registerMapProtocols(): void {
     const m = /^lha:\/\/([\w-]+)\/(\d+)\/(\d+)\/(\d+)/.exec(params.url)
     if (!m) throw new Error(`Bad tile address ${params.url}`)
     const layer = m[1] as LayerId
-    const data = await loadTile(layer, +m[2], +m[3], +m[4], abort.signal)
+    const z = +m[2], x = +m[3], y = +m[4]
+    const data = await loadTile(layer, z, x, y, abort.signal)
     if (data) return { data }
+    // A picture map downloaded with less detail: enlarge the saved tile from further out.
+    if (LAYERS[layer]?.kind === 'raster') {
+      const up = await enlargeFromParent(layer, z, x, y)
+      if (up) return { data: up }
+    }
     // No tile here: an empty vector tile draws nothing; a picture tile must fail quietly.
     if (LAYERS[layer]?.kind === 'vector') return { data: EMPTY }
     throw new Error('No map tile here')

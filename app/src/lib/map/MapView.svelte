@@ -9,6 +9,7 @@
   import { loadAreas, offline } from '../offline/downloads.svelte'
   import { isNative } from '../platform'
   import { buildStyle, hasOfflineDem, registerMapProtocols } from '../offline/mapsource'
+  import { BASE_MAPS } from '../offline/layers'
   import AreaPicker from '../offline/AreaPicker.svelte'
   import RoutePlanner from '../route/RoutePlanner.svelte'
   import { addStop, route } from '../route/route.svelte'
@@ -41,10 +42,16 @@
   let startStep = $state('starting')
   /** Map centre, kept up to date, for the "nothing downloaded here" hint. */
   let center: [number, number] | null = $state(null)
-  const showOfflineHint = $derived.by(() => {
-    if (!ready || canUseInternet() || !center) return false
+  /** Offline only: '' (all fine), 'none' (nothing downloaded here) or the maps downloaded here when the shown one is not. */
+  const offlineHint = $derived.by((): string => {
+    if (!ready || canUseInternet() || !center) return ''
     const [lon, lat] = center
-    return !offline.areas.some((a) => lon >= a.box[0] && lon <= a.box[2] && lat >= a.box[1] && lat <= a.box[3])
+    const here = offline.areas.filter((a) => lon >= a.box[0] && lon <= a.box[2] && lat >= a.box[1] && lat <= a.box[3])
+    if (!here.length) return 'none'
+    const ids = new Set(here.flatMap((a) => a.layers.map((l) => l.id)))
+    if (ids.has(settings.baseMap)) return ''
+    const names = BASE_MAPS.filter((b) => ids.has(b.id)).map((b) => b.label)
+    return names.length ? names.join(' or ') : 'none'
   })
   function goOnline() {
     settings.online = true
@@ -480,9 +487,13 @@
     {#if isNative && !settings.online}<button class="btn small" onclick={goOnline}>Go online and try again</button>{/if}
   </div>
 {/if}
-{#if showOfflineHint && !ui.areaPick && !route.active}
+{#if offlineHint && !ui.areaPick && !route.active}
   <div class="offline-hint" data-testid="offline-hint">
-    Offline: no map downloaded here. Tap <strong>⨯ Offline</strong> to go online, or download areas in the Maps tab.
+    {#if offlineHint === 'none'}
+      Offline: no map downloaded here. Tap <strong>⨯ Offline</strong> to go online, or download areas in the Maps tab.
+    {:else}
+      Offline: this map was not downloaded here. Switch to <strong>{offlineHint}</strong> with the Map / Topo / Photo button.
+    {/if}
   </div>
 {/if}
 
