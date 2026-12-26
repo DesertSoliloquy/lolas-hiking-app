@@ -293,7 +293,7 @@
 
 {#snippet coords(f: { lat: number; lon: number; ele: number | null })}
   <button class="coords" onclick={() => copyPosition(f)} title="Copy" data-testid="gps-coords">
-    {fmtPosition(f.lat, f.lon, settings.coordFormat)}{#if f.ele != null} · {fmtElevation(f.ele, settings.units)}{/if}
+    {fmtPosition(f.lat, f.lon, settings.coordFormat)}{#if f.ele != null}{' · '}{fmtElevation(f.ele, settings.units)}{/if}
   </button>
 {/snippet}
 
