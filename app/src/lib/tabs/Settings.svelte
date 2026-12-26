@@ -67,6 +67,7 @@
     <label><input type="checkbox" bind:checked={settings.showContours} onchange={saveSettings} /> Contour lines (zoom in to see them; USGS Topo has its own)</label>
     <label><input type="checkbox" bind:checked={settings.showHillshade} onchange={saveSettings} /> Hillshading</label>
     <label><input type="checkbox" bind:checked={settings.showTrails} onchange={saveSettings} data-testid="trails-setting" /> US trails (fetched from the internet while shown; search them in Tracks)</label>
+    <label><input type="checkbox" checked={!settings.offlineHintHidden} onchange={(e) => { settings.offlineHintHidden = !e.currentTarget.checked; saveSettings() }} data-testid="offline-hint-setting" /> When offline, say so where no map is downloaded</label>
   </fieldset>
 
   <fieldset>

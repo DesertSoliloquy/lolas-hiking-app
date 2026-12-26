@@ -31,6 +31,8 @@ export interface Settings {
   baseMap: BaseMap
   /** The map's tool buttons are folded away behind one "Tools" button (for small screens). */
   toolsHidden: boolean
+  /** The offline "no map downloaded here" note was closed. */
+  offlineHintHidden: boolean
 }
 
 const KEY = 'lha.settings.v1'
@@ -49,6 +51,7 @@ const defaults: Settings = {
   deviceGps: false,
   baseMap: 'ofm',
   toolsHidden: false,
+  offlineHintHidden: false,
 }
 
 function load(): Settings {

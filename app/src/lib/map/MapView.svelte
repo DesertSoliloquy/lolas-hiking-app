@@ -47,12 +47,20 @@
     if (!ready || canUseInternet() || !center) return ''
     const [lon, lat] = center
     const here = offline.areas.filter((a) => lon >= a.box[0] && lon <= a.box[2] && lat >= a.box[1] && lat <= a.box[3])
-    if (!here.length) return 'none'
+    if (!here.length) return settings.offlineHintHidden ? '' : 'none'
     const ids = new Set(here.flatMap((a) => a.layers.map((l) => l.id)))
     if (ids.has(settings.baseMap)) return ''
     const names = BASE_MAPS.filter((b) => ids.has(b.id)).map((b) => b.label)
     return names.length ? names.join(' or ') : 'none'
   })
+  /** Close the offline note. The "nothing downloaded here" one stays closed (turn it back on in Settings). */
+  let hintClosed = $state('')
+  function hideOfflineHint() {
+    if (offlineHint === 'none') {
+      settings.offlineHintHidden = true
+      saveSettings()
+    } else hintClosed = offlineHint
+  }
   function goOnline() {
     settings.online = true
     saveSettings()
@@ -487,8 +495,9 @@
     {#if isNative && !settings.online}<button class="btn small" onclick={goOnline}>Go online and try again</button>{/if}
   </div>
 {/if}
-{#if offlineHint && !ui.areaPick && !route.active}
+{#if offlineHint && offlineHint !== hintClosed && !ui.areaPick && !route.active}
   <div class="offline-hint" data-testid="offline-hint">
+    <button class="hint-close" aria-label="Close" title="Close" onclick={hideOfflineHint} data-testid="offline-hint-close">✕</button>
     {#if offlineHint === 'none'}
       Offline: no map downloaded here. Tap <strong>⨯ Offline</strong> to go online, or download areas in the Maps tab.
     {:else}
@@ -530,6 +539,20 @@
     font-size: 0.9rem;
     pointer-events: none;
     opacity: 0.92;
+    padding-right: 2rem;
+  }
+  .hint-close {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    pointer-events: auto;
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 1.1rem;
+    width: 2rem;
+    height: 2rem;
+    cursor: pointer;
   }
   .map-error small {
     display: block;
