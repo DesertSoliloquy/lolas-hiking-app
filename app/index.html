@@ -9,6 +9,28 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Plain old JavaScript, so even a web engine too old for the app can say what is wrong. -->
+    <script>
+      ;(function () {
+        var firstError = ''
+        window.addEventListener('error', function (e) {
+          if (!firstError) firstError = (e && e.message) || 'unknown error'
+        })
+        setTimeout(function () {
+          var app = document.getElementById('app')
+          if (!app || app.children.length) return
+          var m = /Chrome\/(\d+)/.exec(navigator.userAgent)
+          var v = m ? 'Chrome ' + m[1] : navigator.userAgent
+          app.innerHTML =
+            '<div style="font:16px/1.5 sans-serif;padding:24px;max-width:34rem;margin:auto;color:#222">' +
+            '<h2 style="color:#2f5d3a">The app could not start</h2>' +
+            '<p>This device\'s web engine is <b>' + v + '</b>. The app needs a newer one.</p>' +
+            '<p><b>Android:</b> open the Play Store, search for <b>Android System WebView</b> and tap Update. ' +
+            'Then update <b>Google Chrome</b> the same way. Then close this app fully and open it again.</p>' +
+            '<p style="color:#777;font-size:13px">Details: ' + String(firstError).replace(/</g, '&lt;') + '</p></div>'
+        }, 8000)
+      })()
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
