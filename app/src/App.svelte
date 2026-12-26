@@ -12,12 +12,14 @@
   import WaypointEditor from './lib/ui/WaypointEditor.svelte'
   import TrackEditor from './lib/ui/TrackEditor.svelte'
   import TrailPanel from './lib/ui/TrailPanel.svelte'
-  import { ui, type Tab } from './lib/ui/state.svelte'
+  import { toast, ui, type Tab } from './lib/ui/state.svelte'
+  import { resumeRecording } from './lib/gps/gps.svelte'
   import { loadAll } from './lib/data/store.svelte'
   import { onMount } from 'svelte'
 
   onMount(() => {
     loadAll()
+    if (resumeRecording()) toast('Your track is still recording. The app was closed in the background, and it carried on where it left off.', 7000)
   })
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
@@ -30,7 +32,17 @@
     { id: 'about', label: 'About', icon: 'M12 21a9 9 0 100-18 9 9 0 000 18z M12 11v5 M12 8h.01' },
   ]
 
-  const initial = (location.hash.slice(1) as Tab) || 'map'
+  // The tab from the address, else the one open last (the phone may have closed the app in the background).
+  const TAB_KEY = 'lha.lastTab.v1'
+  function lastTab(): string {
+    try {
+      const t = JSON.parse(localStorage.getItem(TAB_KEY) ?? '')
+      return Date.now() - t.at < 3 * 3600_000 ? t.tab : ''
+    } catch {
+      return ''
+    }
+  }
+  const initial = ((location.hash.slice(1) || lastTab()) as Tab) || 'map'
   ui.tab = tabs.some((t) => t.id === initial) ? initial : 'map'
   const current = $derived(ui.tab)
 
@@ -40,6 +52,22 @@
   $effect(() => {
     const id = ui.tab
     history.replaceState(null, '', id === 'map' ? location.pathname : `#${id}`)
+  })
+  function keepTab() {
+    try {
+      localStorage.setItem(TAB_KEY, JSON.stringify({ tab: ui.tab, at: Date.now() }))
+    } catch {
+      /* storage blocked */
+    }
+  }
+  $effect(() => {
+    void ui.tab
+    keepTab()
+  })
+  onMount(() => {
+    const onHide = () => document.hidden && keepTab()
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
   })
 </script>
 

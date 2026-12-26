@@ -59,7 +59,15 @@
   <fieldset>
     <legend>Units</legend>
     <label><input type="radio" name="units" value="imperial" bind:group={settings.units} onchange={saveSettings} /> Miles and feet</label>
-    <label><input type="radio" name="units" value="metric" bind:group={settings.units} onchange={saveSettings} /> Kilometres and metres</label>
+    <label><input type="radio" name="units" value="metric" bind:group={settings.units} onchange={saveSettings} /> Kilometers and meters</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Coordinates</legend>
+    <label><input type="radio" name="coords" value="dd" bind:group={settings.coordFormat} onchange={saveSettings} /> Decimal degrees (40.00360° N, 105.29970° W)</label>
+    <label><input type="radio" name="coords" value="dm" bind:group={settings.coordFormat} onchange={saveSettings} /> Degrees and minutes (40° 0.216′ N)</label>
+    <label><input type="radio" name="coords" value="dms" bind:group={settings.coordFormat} onchange={saveSettings} /> Degrees, minutes, seconds (40° 0′ 13.0″ N)</label>
+    <label><input type="radio" name="coords" value="utm" bind:group={settings.coordFormat} onchange={saveSettings} data-testid="coord-utm" /> UTM (13T 474,419 E 4,428,200 N), as on USGS maps</label>
   </fieldset>
 
   <fieldset>

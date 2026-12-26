@@ -5,7 +5,7 @@
   import { openWaypoint } from '../ui/editors.svelte'
   import { confirmDialog, dialogs, openExport } from '../ui/dialogs.svelte'
   import { settings } from '../settings.svelte'
-  import { fmtCoord, fmtElevation } from '../geo/format'
+  import { fmtElevation, fmtPosition } from '../geo/format'
   import { toast } from '../ui/state.svelte'
 
   let search = $state('')
@@ -118,7 +118,7 @@
                 <span class="dot" style:background={colorHex(w.color)}></span>
                 <span class="grow">
                   <span class="name">{w.name}</span>
-                  <span class="muted small">{fmtCoord(w.lat, w.lon)} · {fmtElevation(w.ele, settings.units)}</span>
+                  <span class="muted small">{fmtPosition(w.lat, w.lon, settings.coordFormat)} · {fmtElevation(w.ele, settings.units)}</span>
                 </span>
               </button>
             </li>

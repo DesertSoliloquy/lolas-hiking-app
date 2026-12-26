@@ -156,6 +156,52 @@ function onFix(f: Fix): void {
   const prev = recorder.points[recorder.points.length - 1]
   recorder.points.push({ lat: f.lat, lon: f.lon, ele: f.ele, time: f.time, accuracy: f.accuracy })
   if (prev) recorder.distance += distance(prev.lat, prev.lon, f.lat, f.lon)
+  keepRecordingSoon()
+}
+
+// The track being recorded is also kept in the device's storage, so that if Android or iOS
+// closes the app in the background (it may, to free memory), the track carries on when it opens again.
+const REC_KEY = 'lha.recording.v1'
+let keepTimer: ReturnType<typeof setTimeout> | undefined
+function keepRecordingSoon(): void {
+  if (!keepTimer) keepTimer = setTimeout(keepRecording, 10_000)
+}
+function keepRecording(): void {
+  clearTimeout(keepTimer)
+  keepTimer = undefined
+  try {
+    if (!recorder.active) {
+      localStorage.removeItem(REC_KEY)
+      return
+    }
+    // Compact: [lat, lon, ele, time, accuracy] per point.
+    const pts = recorder.points.map((p) => [+p.lat.toFixed(7), +p.lon.toFixed(7), p.ele == null ? null : +p.ele.toFixed(1), p.time ?? null, p.accuracy == null ? null : Math.round(p.accuracy)])
+    localStorage.setItem(REC_KEY, JSON.stringify({ startedAt: recorder.startedAt, startCaption: recorder.startCaption, distance: recorder.distance, pts }))
+  } catch {
+    // Storage full or blocked: the track is still in memory.
+  }
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && recorder.active) keepRecording()
+  })
+}
+
+/** At start-up: carry on with a track that was being recorded when the app was closed. True if one was found. */
+export function resumeRecording(): boolean {
+  try {
+    const raw = localStorage.getItem(REC_KEY)
+    if (!raw) return false
+    const r = JSON.parse(raw)
+    recorder.points = (r.pts as [number, number, number | null, number | null, number | null][]).map(([lat, lon, ele, time, accuracy]) => ({ lat, lon, ele, time, accuracy }))
+    recorder.startedAt = r.startedAt
+    recorder.startCaption = r.startCaption ?? ''
+    recorder.distance = r.distance ?? 0
+    recorder.active = true
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function startRecording(caption: string): void {
@@ -164,6 +210,7 @@ export function startRecording(caption: string): void {
   recorder.startCaption = caption
   recorder.points = gps.fix ? [{ ...gps.fix }] : []
   recorder.distance = 0
+  keepRecording()
 }
 
 /** Average speed over the last 2 minutes, in metres per second. */
@@ -191,14 +238,17 @@ export function abandonRecording(): void {
   recorder.active = false
   recorder.points = []
   recorder.distance = 0
+  keepRecording()
 }
 
 export async function stopRecording(endCaption = '', startCaption?: string, name = ''): Promise<string | null> {
   if (!recorder.active) return null
+  keepRecording() // stored once more until the save below is done
   recorder.active = false
   const points = $state.snapshot(recorder.points) as TrackPoint[]
   if (points.length < 2) {
     recorder.points = []
+    keepRecording()
     return null
   }
   const t = await saveTrack(
@@ -213,6 +263,7 @@ export async function stopRecording(endCaption = '', startCaption?: string, name
     points,
   )
   recorder.points = []
+  keepRecording() // saved as a track: forget the stored copy
   return t.id
 }
 

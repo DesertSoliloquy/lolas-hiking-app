@@ -14,7 +14,7 @@
   } from '../gps/gps.svelte'
   import { compass, compassAvailable, declination, magneticHeading, needsCalibration, startCompass, stopCompass, trueHeading } from '../gps/compass.svelte'
   import { bearing, compassPoint, distance } from '../geo/geo'
-  import { fmtDistance, fmtDistanceBoth, fmtDuration, fmtSpeedBoth } from '../geo/format'
+  import { fmtDistance, fmtDistanceBoth, fmtDuration, fmtElevation, fmtPosition, fmtSpeedBoth } from '../geo/format'
   import { BASE_MAPS } from '../offline/layers'
   import { endRoute, route, startRoute } from '../route/route.svelte'
   import { follow, OFF_ROUTE_M, stopFollowing, update as updateFollow } from '../route/follow.svelte'
@@ -140,6 +140,17 @@
 
   const heading = $derived(recorder.points.length && travelHeading())
 
+  /** Copy the position as plain decimal degrees (what other apps understand), and show it in the chosen style. */
+  async function copyPosition(f: { lat: number; lon: number }) {
+    const text = `${f.lat.toFixed(6)}, ${f.lon.toFixed(6)}`
+    try {
+      await navigator.clipboard.writeText(text)
+      toast(`Copied ${text}`)
+    } catch {
+      toast(text, 6000)
+    }
+  }
+
   /** Recording and averaging need a position first. False (with a message) when there is none. */
   function needFix(): boolean {
     if (gps.fix) return true
@@ -184,6 +195,10 @@
   {/if}
   {#if ui.soloTrail}
     <button class="tool" onclick={() => (ui.soloTrail = null)} data-testid="show-all-trails">Show all trails</button>
+  {/if}
+  {#if gps.source === 'none' && recorder.active}
+    <!-- A track carried over from before the app was closed, with the GPS now off: it can still be stopped and saved. -->
+    <button class="tool stop" onclick={() => { endCaption = ''; trackName = ''; askStop = true }} data-testid="stop-track">■ Stop track</button>
   {/if}
   {#if gps.source !== 'none'}
     {#if recorder.active}
@@ -264,15 +279,23 @@
         Phone GPS{#if gps.fix} · ±{fmtDistance(gps.fix.accuracy, settings.units)}{/if} · {settings.pollSeconds ? `track point every ${settings.pollSeconds} s` : 'track points off'}
       {/if}
       {#if gps.deviceDebug}<div class="small" data-testid="gps-debug">{gps.deviceDebug}</div>{/if}
+      {#if gps.fix}{@render coords(gps.fix)}{/if}
     </div>
   {/if}
   {#if gps.source === 'simulator'}
     <div class="panel small muted">
       Simulated GPS · {settings.pollSeconds ? `reading every ${settings.pollSeconds} s` : 'readings off'}
       {#if gps.fix}· ±{fmtDistance(gps.fix.accuracy, settings.units)}{/if}
+      {#if gps.fix}{@render coords(gps.fix)}{/if}
     </div>
   {/if}
 </div>
+
+{#snippet coords(f: { lat: number; lon: number; ele: number | null })}
+  <button class="coords" onclick={() => copyPosition(f)} title="Copy" data-testid="gps-coords">
+    {fmtPosition(f.lat, f.lon, settings.coordFormat)}{#if f.ele != null} · {fmtElevation(f.ele, settings.units)}{/if}
+  </button>
+{/snippet}
 
 {#if askStart}
   <Modal title="Start track" onclose={() => (askStart = false)}>
@@ -382,4 +405,15 @@
   .live { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
   .live span { display: block; font-size: 0.72rem; color: var(--muted); }
   .live strong { font-size: 0.95rem; }
+  .coords {
+    display: block;
+    background: none;
+    border: none;
+    padding: 2px 0 0;
+    font: inherit;
+    color: var(--text, inherit);
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    cursor: pointer;
+  }
 </style>

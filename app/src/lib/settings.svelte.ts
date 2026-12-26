@@ -2,6 +2,7 @@
 import { isNative } from './platform'
 
 import type { BaseMap } from './offline/layers'
+import type { CoordFormat } from './geo/format'
 
 export type Units = 'imperial' | 'metric'
 
@@ -33,6 +34,8 @@ export interface Settings {
   toolsHidden: boolean
   /** The offline "no map downloaded here" note was closed. */
   offlineHintHidden: boolean
+  /** How positions are written: decimal degrees, degrees and minutes, degrees minutes seconds, or UTM. */
+  coordFormat: CoordFormat
 }
 
 const KEY = 'lha.settings.v1'
@@ -52,6 +55,7 @@ const defaults: Settings = {
   baseMap: 'ofm',
   toolsHidden: false,
   offlineHintHidden: false,
+  coordFormat: 'dd',
 }
 
 function load(): Settings {
