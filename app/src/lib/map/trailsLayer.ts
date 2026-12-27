@@ -4,10 +4,9 @@
 
 import * as maplibregl from 'maplibre-gl'
 import type { FilterSpecification, Map as MLMap } from 'maplibre-gl'
-import { Protocol } from 'pmtiles'
+import { usePmtiles } from './pmtilesProtocol'
 import { TRAILS_ATTRIBUTION, TRAILS_BASE_URL } from '../config'
 
-let protocolAdded = false
 const USE_LETTERS = ['h', 'b', 'r', 'm', 'o', 's', 'e']
 const SOURCE = 'lha-trails'
 export const TRAIL_LAYER = { line: 'lha-trails', casing: 'lha-trails-casing', pick: 'lha-trails-pick', label: 'lha-trails-label' }
@@ -26,10 +25,7 @@ export function showTrailsLayer(map: MLMap, on: boolean, mode: 'online' | 'devic
   }
   if (map.getSource(SOURCE)) return
   if (mode === 'online') {
-    if (!protocolAdded) {
-      maplibregl.addProtocol('pmtiles', new Protocol().tile)
-      protocolAdded = true
-    }
+    usePmtiles()
     map.addSource(SOURCE, {
       type: 'vector',
       url: `pmtiles://${TRAILS_BASE_URL}trails.pmtiles`,

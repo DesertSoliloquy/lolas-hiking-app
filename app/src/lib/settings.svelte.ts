@@ -17,6 +17,8 @@ export interface Settings {
   simSpeed: number
   /** Show the US trails layer (downloads trail lines from the internet while on). */
   showTrails: boolean
+  /** Public land on the map: who manages it, and wilderness. */
+  showLand: boolean
   /** Which trails to show: '' for all, or one use letter (h hiking, b bicycle, r horse, m motorcycle, o off-road vehicle, s ski/snowshoe). */
   trailUse: string
   /** The sync server's address (milestone 4). Anyone can run their own. */
@@ -48,6 +50,7 @@ const defaults: Settings = {
   simulator: false,
   simSpeed: 10,
   showTrails: false,
+  showLand: false,
   trailUse: '',
   syncUrl: 'https://wherethefuckarewe.com/api/',
   online: !isNative,

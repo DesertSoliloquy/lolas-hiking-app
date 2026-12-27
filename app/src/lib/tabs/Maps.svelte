@@ -10,8 +10,35 @@
   import { formatBytes } from '../offline/plan'
   import { deleteArea, downloadArea, loadAreas, offline } from '../offline/downloads.svelte'
   import type { OfflineArea } from '../offline/store'
+  import { keepLandState, land, loadLandIndex, removeLandState, type LandIndex } from '../land/land.svelte'
+  import { STATE_NAMES } from '../land/states'
 
   onMount(loadAreas)
+
+  // Public land kept on this device (one file per state).
+  let landList: LandIndex | null = $state(null)
+  let landPick = $state('')
+  async function openLandList() {
+    try {
+      landList = await loadLandIndex()
+    } catch (e) {
+      toast((e as Error).message, 6000)
+    }
+  }
+  async function keepLand() {
+    const code = landPick
+    try {
+      await keepLandState(code)
+      landPick = ''
+      toast(`${STATE_NAMES[code] ?? code} public land is kept on this device.`)
+    } catch (e) {
+      toast((e as Error).message, 6000)
+    }
+  }
+  async function dropLand(code: string) {
+    const ok = await confirmDialog({ title: 'Remove public land?', message: `${STATE_NAMES[code] ?? code} public land will be removed from this device.`, confirmLabel: 'Remove', danger: true })
+    if (ok === true) await removeLandState(code)
+  }
 
   let trackId = $state('')
   let findTrack = $state('')
@@ -149,6 +176,38 @@
     {/if}
   </section>
 
+  <fieldset data-testid="land-keep">
+    <legend>Public land</legend>
+    <p class="muted small">
+      Who manages the land (BLM, Forest Service, Park Service, state, tribal) and wilderness boundaries, from USGS PAD-US.
+      Turn it on in Settings, then tap the map for details. Keep a state here to see it with no signal.
+    </p>
+    {#if land.kept.length}
+      <ul class="areas">
+        {#each land.kept as k (k.code)}
+          <li class="land-row">
+            <span class="grow"><strong>{STATE_NAMES[k.code] ?? k.code}</strong> <span class="muted small">{formatBytes(k.bytes)}</span></span>
+            <button class="btn small danger" onclick={() => dropLand(k.code)} data-testid="land-remove">Remove</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if landList}
+      <div class="row">
+        <select bind:value={landPick} data-testid="land-state">
+          <option value="">Choose a state…</option>
+          {#each landList.states.filter((x) => !land.kept.some((k) => k.code === x.code)) as st (st.code)}
+            <option value={st.code}>{STATE_NAMES[st.code] ?? st.code} ({formatBytes(st.bytes)})</option>
+          {/each}
+        </select>
+        <button class="btn primary" disabled={!landPick || !!land.busy} onclick={keepLand} data-testid="land-keep-go">Keep on this device</button>
+      </div>
+    {:else}
+      <button class="btn" onclick={openLandList} disabled={!!land.busy} data-testid="land-list">Choose states to keep…</button>
+    {/if}
+    {#if land.busy}<p class="small"><span class="spin"></span> {land.busy}</p>{/if}
+  </fieldset>
+
   <p class="muted small">
     Map data: OpenFreeMap / OpenMapTiles / OpenStreetMap contributors; USGS The National Map and USDA NAIP (public domain);
     terrain from Mapzen and others.
@@ -165,4 +224,5 @@
   .small { font-size: 0.85rem; }
   .warn { color: #b26a00; }
   .job progress { width: 100%; }
+  .land-row { display: flex; align-items: center; gap: 8px; }
 </style>

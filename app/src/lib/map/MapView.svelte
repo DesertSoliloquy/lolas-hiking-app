@@ -10,6 +10,8 @@
   import { isNative } from '../platform'
   import { buildStyle, hasOfflineDem, registerMapProtocols } from '../offline/mapsource'
   import { BASE_MAPS } from '../offline/layers'
+  import { land, keptLandFile, loadKeptLand, word } from '../land/land.svelte'
+  import { landTapLayers, showLand, removeLand } from '../land/landLayer'
   import AreaPicker from '../offline/AreaPicker.svelte'
   import RoutePlanner from '../route/RoutePlanner.svelte'
   import { addStop, route } from '../route/route.svelte'
@@ -122,6 +124,7 @@
     })()
     loadAreas().catch(() => {})
     loadKept().catch(() => {})
+    loadKeptLand().catch(() => {})
     return () => {
       clearTimeout(watchdog)
       gone = true
@@ -330,8 +333,68 @@
     const tf = hit(m, point, LAYER.tracks)
     if (tf) return openTrack(tf.properties.id as string)
     const trail = settings.showTrails && m.getLayer(TRAIL_LAYER.line) ? hit(m, point, TRAIL_LAYER.line) : undefined
-    if (trail) ui.openTrail = trail.properties.id as string
+    if (trail) {
+      ui.openTrail = trail.properties.id as string
+      return
+    }
+    if (settings.showLand) showLandInfo(m, point, ll)
   }
+
+  // Tap on public land: who manages it and what it is, for every area under the tap.
+  let landPopup: maplibregl.Popup | undefined
+  function showLandInfo(m: MLMap, point: { x: number; y: number }, ll: { lng: number; lat: number }) {
+    landPopup?.remove()
+    const layers = landTapLayers(m)
+    if (!layers.length) return
+    const feats = m.queryRenderedFeatures([point.x, point.y], { layers })
+    const seen = new Set<string>()
+    const rows: string[] = []
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    // Designations (wilderness...) first, then who owns or manages the ground.
+    feats.sort((a, b) => (a.properties.cls === 'Designation' ? 0 : 1) - (b.properties.cls === 'Designation' ? 0 : 1))
+    for (const f of feats) {
+      const p = f.properties
+      const key = `${p.name}|${p.cls}|${p.mgr}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      const kind = word('des', p.des)
+      const mgr = word('mgr', p.mgr) || word('mtype', p.mtype)
+      const acc = word('access', p.access)
+      const acres = typeof p.acres === 'number' && p.acres > 0 ? `${Math.round(p.acres).toLocaleString()} acres` : ''
+      rows.push(`<div class="lha-land-row"><strong>${esc(String(p.name || kind || 'Unnamed area'))}</strong><br>${esc([kind, mgr].filter(Boolean).join(' · '))}${acc ? `<br><span class="lha-land-acc">${esc(acc)}</span>` : ''}${acres ? `<br><span class="lha-land-small">${acres}</span>` : ''}</div>`)
+      if (rows.length >= 5) break
+    }
+    const html = rows.length
+      ? rows.join('') + '<div class="lha-land-small">Boundaries are approximate (USGS PAD-US). Check signs and the land manager.</div>'
+      : '<div class="lha-land-row">No public land recorded here. It may be private: ask before you cross.</div><div class="lha-land-small">USGS PAD-US. Approximate.</div>'
+    landPopup = new maplibregl.Popup({ maxWidth: '280px', className: 'lha-land-pop' }).setLngLat([ll.lng, ll.lat]).setHTML(html).addTo(m)
+  }
+
+  // Public land: from the server when online, from kept states when offline.
+  $effect(() => {
+    const on = settings.showLand
+    void styleGen
+    void land.gen
+    void land.kept.length
+    const m = map
+    if (!m || !ready) return
+    untrack(async () => {
+      if (!on) {
+        removeLand(m)
+        landPopup?.remove()
+        return
+      }
+      if (canUseInternet()) showLand(m, 'online')
+      else {
+        const files: { code: string; bytes: Uint8Array }[] = []
+        for (const k of land.kept) {
+          const b = await keptLandFile(k.code)
+          if (b) files.push({ code: k.code, bytes: b })
+        }
+        showLand(m, 'device', files)
+      }
+    })
+  })
 
   // US trails: add or remove the layer, and keep its filters in step.
   $effect(() => {
@@ -615,6 +678,10 @@
     margin-top: 0.5rem;
     color: var(--muted);
   }
+  :global(.lha-land-pop .maplibregl-popup-content) { font-size: 0.85rem; line-height: 1.35; padding: 10px 14px 8px; }
+  :global(.lha-land-row) { margin-bottom: 6px; }
+  :global(.lha-land-acc) { color: #2f5d3a; }
+  :global(.lha-land-small) { color: #666; font-size: 0.75rem; }
   :global(.lha-goto-pin) {
     width: 26px;
     height: 36px;

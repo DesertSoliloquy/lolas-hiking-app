@@ -23,6 +23,12 @@ export const DEM_ATTRIBUTION =
 export const TRAILS_BASE_URL = Capacitor.isNativePlatform()
   ? 'https://wherethefuckarewe.com/trails/'
   : new URL('trails/', document.baseURI).href
+// Public land (who manages it, wilderness): built from USGS PAD-US by .github/workflows/publicland.yml.
+export const LAND_BASE_URL = Capacitor.isNativePlatform()
+  ? 'https://wherethefuckarewe.com/publicland/'
+  : new URL('publicland/', document.baseURI).href
+export const LAND_ATTRIBUTION =
+  '<a href="https://www.usgs.gov/programs/gap-analysis-project/science/protected-areas" target="_blank" rel="noopener">Public land: USGS PAD-US</a>'
 export const TRAILS_ATTRIBUTION =
   '<a href="https://www.usgs.gov/national-digital-trails" target="_blank" rel="noopener">Trails: USGS</a>'
 

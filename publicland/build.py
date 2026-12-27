@@ -51,14 +51,29 @@ def main():
     sel = ', '.join(f'"{k}" AS {v}' for k, v in COLS.items() if k in cols)
     # Code -> words (for the tap-for-details panel), from PAD-US's own lookup tables.
     words = {}
+    try:
+        import re
+        listing = urllib.request.urlopen('https://s3-west.nrp-nautilus.io/public-padus?list-type=2&prefix=padus-4-1/lookup/', timeout=60).read().decode()
+        keys = re.findall(r'<Key>([^<]+)</Key>', listing)
+        print('   lookup files:', keys)
+    except Exception as e:
+        keys = []
+        print('   lookup listing failed:', e)
+    def find(table):
+        for k in keys:
+            if k.lower().endswith('.parquet') and table.lower().replace('_', '') in k.lower().replace('_', ''):
+                return 'https://s3-west.nrp-nautilus.io/public-padus/' + k
+        return f'{LOOKUP}{table}.parquet'
     for table, field in (('Mang_Name', 'mgr'), ('Mang_Type', 'mtype'), ('Desig_Type', 'des'), ('Pub_Access', 'access'), ('Own_Type', 'otype')):
         try:
-            rows = con.execute(f"SELECT * FROM read_parquet('{LOOKUP}{table}.parquet')").fetchall()
+            rows = con.execute(f"SELECT * FROM read_parquet('{find(table)}')").fetchall()
             names_ = [d[0] for d in con.description]
             print(f'   lookup {table}: columns {names_}, e.g. {rows[:2]}')
             words[field] = {str(r[0]): str(r[1]) for r in rows if r and r[0] is not None and r[1] is not None}
         except Exception as e:
             print(f'   lookup {table}: not found ({str(e)[:80]})')
+    for c in ('Mang_Name', 'Des_Tp', 'Pub_Access', 'Mang_Type'):
+        print(f'   {c} in use:', con.execute(f"SELECT {c}, count(*) n FROM read_parquet('{pq}') WHERE {WHERE} GROUP BY 1 ORDER BY n DESC").fetchall())
     sizes, done, gjs = {}, [], []
     for st in want:
         gj = os.path.join(work, f'{st}.geojsons')
