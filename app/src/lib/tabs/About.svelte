@@ -7,8 +7,23 @@
   <p class="muted">Version {APP_VERSION} · web engine {navigator.userAgent.match(/(Chrome|Version)\/[\d.]+/)?.[0] ?? 'unknown'}</p>
 
   <h2>Who is Lola?</h2>
-  <!-- David: replace this paragraph with Lola's story. -->
-  <p class="placeholder">Lola's story goes here.</p>
+  <p>
+    Lola is a dog that is shaped like a coyote; hunts like a wolf; has pretty blue eyes; loves frozen broccoli; and
+    she loves hiking trails. From the desert trails of southern New Mexico to the Colorado Rocky Mountains, telling
+    her "You go: I follow," starts her racing down the trail, so excited that she yips and squeals.
+  </p>
+  <p>
+    Lola's human does not approve of her chasing, killing, and eating cute adorable bunny rabbits (bones, hide, and
+    "everything but the eyebrows"), but it saves on buying dog food. Sometimes she gifts her vegetarian human with
+    long-dead elk parts on his bed.
+  </p>
+  <p>
+    Lola and her human wanted a mobile device hiking tool that was not bloated with functions of little to no use to
+    hikers (unlike GaiaGPS); does not require a subscription to use; does not collect any kinds of data except if a
+    user wants to sync waypoints and routes taken or planned among devices and web browser; and can download maps
+    along trails and within regions before one leaves access to the Internet. This app is dedicated to Lola.
+  </p>
+  <blockquote class="quote">"Life is a hike." <span>— Otter</span></blockquote>
 
   <h2>Read this before you hike</h2>
   <div class="warning" data-testid="disclaimer">
@@ -66,4 +81,14 @@
     background: #fff6f5;
   }
   .warning ul { padding-left: 1.2rem; }
+  .quote {
+    margin: 0.8rem 0 0;
+    padding-left: 0.9rem;
+    border-left: 3px solid var(--accent, #2f5d3a);
+    font-style: italic;
+  }
+  .quote span {
+    font-style: normal;
+    white-space: nowrap;
+  }
 </style>
