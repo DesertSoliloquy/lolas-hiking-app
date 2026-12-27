@@ -1,0 +1,41 @@
+# Builds the public-land layer (who manages the land, wilderness) from USGS PAD-US and stores it
+# as a release named "publicland-data". Run it by hand: Actions tab > "Build public land" > Run workflow.
+name: Build public land
+
+on:
+  workflow_dispatch:
+    inputs:
+      states:
+        description: 'State codes, separated by spaces (or ALL)'
+        required: true
+        default: 'NM'
+      tag:
+        description: 'Release to store it in'
+        required: false
+        default: 'publicland-test'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GDAL and tippecanoe
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gdal-bin tippecanoe
+      - name: Build
+        working-directory: publicland
+        run: python3 build.py "$RUNNER_TEMP/publicland" ${{ inputs.states }}
+      - name: Pack and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          cp trails/htaccess "$RUNNER_TEMP/publicland/.htaccess"
+          du -sh "$RUNNER_TEMP/publicland" "$RUNNER_TEMP/publicland/states/"* | sort -h | tail -12
+          (cd "$RUNNER_TEMP" && zip -q -0 -r publicland.zip publicland)
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" "$RUNNER_TEMP/publicland.zip" --title "Public land data ($TAG)" \
+            --notes "Built from USGS PAD-US 4.1 (public domain). For your own host: unzip publicland.zip into public_html." --latest=false
