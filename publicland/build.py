@@ -23,9 +23,18 @@ FIELDS = {
 
 
 def get(url, path):
-    req = urllib.request.Request(url, headers={'User-Agent': 'lolas-hiking-app build'})
-    with urllib.request.urlopen(req, timeout=600) as r, open(path, 'wb') as f:
-        shutil.copyfileobj(r, f, 1 << 20)
+    # ScienceBase sometimes answers 524 (its server took too long) at first: wait and try again.
+    import time
+    for attempt in range(6):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'lolas-hiking-app build'})
+            with urllib.request.urlopen(req, timeout=900) as r, open(path, 'wb') as f:
+                shutil.copyfileobj(r, f, 1 << 20)
+            return
+        except Exception as e:
+            print(f'   try {attempt + 1}: {e}')
+            time.sleep(60)
+    raise RuntimeError('download kept failing')
 
 
 def state_files():
