@@ -23,8 +23,8 @@ jobs:
     timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
-      - name: Install GDAL and tippecanoe
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq gdal-bin tippecanoe
+      - name: Install DuckDB and tippecanoe
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tippecanoe && pip install -q duckdb
       - name: Build
         working-directory: publicland
         run: python3 build.py "$RUNNER_TEMP/publicland" ${{ inputs.states }}
