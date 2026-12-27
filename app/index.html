@@ -25,7 +25,10 @@
             '<div style="font:16px/1.5 sans-serif;padding:24px;max-width:34rem;margin:auto;color:#222">' +
             '<h2 style="color:#2f5d3a">The app could not start</h2>' +
             '<p>This device\'s web engine is <b>' + v + '</b>. The app needs a newer one.</p>' +
-            '<p><b>Android:</b> open the Play Store, search for <b>Android System WebView</b> and tap Update. ' +
+            '<p><b>Android:</b> update <b>Android System WebView</b> in the Play Store. ' +
+            '<a href="https://play.google.com/store/apps/details?id=com.google.android.webview" ' +
+            'style="display:inline-block;margin:6px 0;padding:8px 14px;background:#2f5d3a;color:#fff;border-radius:8px;text-decoration:none">' +
+            'Open it in the Play Store</a><br>Tap Update there (if it only says Open, it is already current). ' +
             'Then update <b>Google Chrome</b> the same way. Then close this app fully and open it again.</p>' +
             '<p style="color:#777;font-size:13px">Details: ' + String(firstError).replace(/</g, '&lt;') + '</p></div>'
         }, 8000)
