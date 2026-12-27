@@ -1,4 +1,7 @@
 :root {
+  --warn-bg: #fff6f5;
+  --warn-border: #c62828;
+  --on-accent: #ffffff;
   --bg: #f6f4ee;
   --panel: #ffffff;
   --ink: #1f2a22;
@@ -21,6 +24,10 @@
     --border: #39413b;
     --accent: #8cc49a;
     --accent-soft: #263529;
+    --warn-bg: #3a2220;
+    --warn-border: #e57373;
+    --on-accent: #10231a;
+    --danger: #ef8a8a;
   }
 }
 
@@ -131,8 +138,8 @@ textarea { resize: vertical; }
 }
 .btn:hover { border-color: var(--accent); }
 .btn:disabled { opacity: 0.5; cursor: default; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.danger { color: #c62828; border-color: #e3b4b4; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.danger { color: var(--danger, #c62828); border-color: #e3b4b4; }
 .btn.small { min-height: 32px; padding: 0.25rem 0.6rem; font-size: 0.85rem; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.6rem 0; font-size: 0.9rem; color: var(--muted); }
 .field input, .field select, .field textarea { color: var(--ink); }

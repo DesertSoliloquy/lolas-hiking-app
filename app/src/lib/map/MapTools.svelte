@@ -360,7 +360,7 @@
     cursor: pointer;
   }
   .tool.fold { font-weight: 600; }
-  .tool.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tool.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .tool.rec { color: #c62828; font-weight: 600; }
   .tool.stop { background: #c62828; color: #fff; border-color: #c62828; font-weight: 600; }
   .banner {

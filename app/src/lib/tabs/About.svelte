@@ -89,10 +89,11 @@
 
 <style>
   .warning {
-    border: 2px solid #c62828;
+    border: 2px solid var(--warn-border);
     border-radius: 10px;
     padding: 4px 16px;
-    background: #fff6f5;
+    background: var(--warn-bg);
+    color: var(--ink);
   }
   .warning ul { padding-left: 1.2rem; }
   .quote {
