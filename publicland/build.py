@@ -35,7 +35,7 @@ def state_files():
     # Some items keep the files in child items.
     nm = next((f for f in files if '_NM_' in f['name']), None)
     if nm: print('   file record keys:', {k: (str(v)[:90]) for k, v in nm.items() if k in ('url', 'downloadUri', 'size', 'contentType')})
-    return {f['name']: f.get('downloadUri') or f['url'] for f in files}
+    return {f['name']: f'https://www.sciencebase.gov/catalog/file/get/{item["id"]}?name={f["name"]}' for f in files}
 
 
 def pick_layer(gdb):
