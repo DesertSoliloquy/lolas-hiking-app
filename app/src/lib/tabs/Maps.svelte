@@ -5,7 +5,7 @@
   import { data } from '../data/store.svelte'
   import { flyToBBox, toast, ui } from '../ui/state.svelte'
   import { confirmDialog } from '../ui/dialogs.svelte'
-  import { isNative } from '../platform'
+  import { isNative, TEST_MODE } from '../platform'
   import { BASE_MAPS, LAYERS } from '../offline/layers'
   import { formatBytes } from '../offline/plan'
   import { deleteArea, downloadArea, loadAreas, offline } from '../offline/downloads.svelte'
@@ -14,6 +14,12 @@
   import { STATE_NAMES } from '../land/states'
 
   onMount(loadAreas)
+
+  const LEGEND: [string, string][] = [
+    ['#f2d46b', 'Bureau of Land Management'], ['#8fcf86', 'Forest Service'], ['#b79ae0', 'National Park Service'],
+    ['#7fcbcb', 'Fish and Wildlife Service'], ['#e39a9a', 'Military'], ['#8fb8ea', 'State'], ['#d6b07f', 'Tribal'],
+    ['#bfe0a8', 'City, county or district'], ['#e2e2e2', 'Private or nonprofit (open to the public in places)'],
+  ]
 
   // Public land kept on this device (one file per state).
   let landList: LandIndex | null = $state(null)
@@ -180,8 +186,14 @@
     <legend>Public land</legend>
     <p class="muted small">
       Who manages the land (BLM, Forest Service, Park Service, state, tribal) and wilderness boundaries, from USGS PAD-US.
-      Turn it on in Settings, then tap the map for details. Keep a state here to see it with no signal.
+      Turn it on in Settings, then tap the map for details.{#if isNative} Keep a state here to see it with no signal.{/if}
     </p>
+    <ul class="legend">
+      {#each LEGEND as [c, t]}<li><span class="sw" style:background={c}></span>{t}</li>{/each}
+      <li><span class="sw line" style:border-color="#1b5e20"></span>Wilderness (dashed: wilderness study area)</li>
+      <li><span class="sw line" style:border-color="#6a3d9a"></span>National monument, conservation or recreation area, refuge</li>
+    </ul>
+    {#if isNative || TEST_MODE}
     {#if land.kept.length}
       <ul class="areas">
         {#each land.kept as k (k.code)}
@@ -206,6 +218,7 @@
       <button class="btn" onclick={openLandList} disabled={!!land.busy} data-testid="land-list">Choose states to keep…</button>
     {/if}
     {#if land.busy}<p class="small"><span class="spin"></span> {land.busy}</p>{/if}
+    {/if}
   </fieldset>
 
   <p class="muted small">
@@ -225,4 +238,8 @@
   .warn { color: #b26a00; }
   .job progress { width: 100%; }
   .land-row { display: flex; align-items: center; gap: 8px; }
+  .legend { list-style: none; padding: 0; margin: 6px 0 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 3px 12px; font-size: 0.82rem; }
+  .legend li { display: flex; align-items: center; gap: 6px; }
+  .sw { width: 16px; height: 12px; border-radius: 3px; flex: none; opacity: 0.85; }
+  .sw.line { background: none; border: 0 solid; border-top-width: 3px; height: 0; }
 </style>

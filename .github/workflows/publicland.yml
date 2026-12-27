@@ -12,10 +12,11 @@ on:
       tag:
         description: 'Release to store it in'
         required: false
-        default: 'publicland-test'
+        default: 'publicland-data'
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -39,3 +40,8 @@ jobs:
           gh release delete "$TAG" --yes --cleanup-tag || true
           gh release create "$TAG" "$RUNNER_TEMP/publicland.zip" --title "Public land data ($TAG)" \
             --notes "Built from USGS PAD-US 4.1 (public domain). For your own host: unzip publicland.zip into public_html." --latest=false
+      - name: Publish the website again with the new public land map
+        if: inputs.tag == 'publicland-data'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

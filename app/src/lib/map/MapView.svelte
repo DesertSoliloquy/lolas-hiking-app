@@ -10,7 +10,7 @@
   import { isNative } from '../platform'
   import { buildStyle, hasOfflineDem, registerMapProtocols } from '../offline/mapsource'
   import { BASE_MAPS } from '../offline/layers'
-  import { land, keptLandFile, loadKeptLand, word } from '../land/land.svelte'
+  import { land, keptLandFile, loadKeptLand, loadLandIndex, word } from '../land/land.svelte'
   import { landTapLayers, showLand, removeLand } from '../land/landLayer'
   import AreaPicker from '../offline/AreaPicker.svelte'
   import RoutePlanner from '../route/RoutePlanner.svelte'
@@ -384,7 +384,10 @@
         landPopup?.remove()
         return
       }
-      if (canUseInternet()) showLand(m, 'online')
+      if (canUseInternet()) {
+        showLand(m, 'online')
+        if (!land.index) loadLandIndex().catch(() => {}) // the words for the codes
+      }
       else {
         const files: { code: string; bytes: Uint8Array }[] = []
         for (const k of land.kept) {

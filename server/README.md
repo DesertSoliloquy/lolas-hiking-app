@@ -109,6 +109,19 @@ Manager hides such files unless you tick **Show Hidden Files** in its **Settings
 
 Repeat this only when the trails are rebuilt (USGS updates its data a few times a year).
 
+## 11. Put the public land map on your domain
+
+The map of who manages the land (and wilderness) comes from USGS PAD-US. The phone apps read it from
+`https://wherethefuckarewe.com/publicland/`, and so does the website on your domain.
+
+1. On GitHub, open **Releases**, then **Public land data**, and download `publicland.zip`.
+2. In cPanel > **File Manager** > `public_html`, delete the old `publicland` folder if there is one.
+3. Upload `publicland.zip`, right-click it, choose **Extract**, and extract it into `public_html`.
+   This makes `public_html/publicland`. Delete `publicland.zip` afterwards.
+4. Open `https://wherethefuckarewe.com/publicland/publicland.json`. You should see a list of states.
+
+Like the trails folder, it has a hidden `.htaccess` file that lets the phone apps read it. Don't delete it.
+
 ## What the server keeps
 
 - Each account's email address, and a scrambled (bcrypt) copy of its password. The password itself is never stored.

@@ -42,12 +42,26 @@ jobs:
           else
             echo "No trails data yet."
           fi
+      - name: Add the public land map, if it has been built (see publicland.yml)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Only the whole-country file: GitHub Pages has a 1 GB limit, and keeping states
+          # on a device is for the phone apps, which read them from your own host.
+          if gh release download publicland-data -p publicland.zip -D "$RUNNER_TEMP"; then
+            unzip -q "$RUNNER_TEMP/publicland.zip" -d "$RUNNER_TEMP/pl"
+            mkdir -p dist/publicland
+            cp "$RUNNER_TEMP/pl/publicland/publicland.pmtiles" "$RUNNER_TEMP/pl/publicland/publicland.json" dist/publicland/
+            du -sh dist/publicland
+          else
+            echo "No public land data yet."
+          fi
       - name: Offer the built website as one zip, for your own host (Releases > website)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # Without trails/: that is large and has its own zip (release trails-data, trails.zip).
-          (cd dist && zip -qr "$RUNNER_TEMP/website.zip" . -x 'trails/*')
+          (cd dist && zip -qr "$RUNNER_TEMP/website.zip" . -x 'trails/*' -x 'publicland/*')
           ls -la "$RUNNER_TEMP/website.zip"
           if gh release view website >/dev/null 2>&1; then
             gh release upload website "$RUNNER_TEMP/website.zip" --clobber
