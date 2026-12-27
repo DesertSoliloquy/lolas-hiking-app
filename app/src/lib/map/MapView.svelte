@@ -681,10 +681,10 @@
     margin-top: 0.5rem;
     color: var(--muted);
   }
-  :global(.lha-land-pop .maplibregl-popup-content) { font-size: 0.85rem; line-height: 1.35; padding: 10px 14px 8px; }
+  :global(.lha-land-pop .maplibregl-popup-content) { font-size: 0.85rem; line-height: 1.35; padding: 10px 30px 8px 14px; }
   :global(.lha-land-row) { margin-bottom: 6px; }
-  :global(.lha-land-acc) { color: #2f5d3a; }
-  :global(.lha-land-small) { color: #666; font-size: 0.75rem; }
+  :global(.lha-land-acc) { color: var(--accent); }
+  :global(.lha-land-small) { color: var(--muted); font-size: 0.75rem; }
   :global(.lha-goto-pin) {
     width: 26px;
     height: 36px;
