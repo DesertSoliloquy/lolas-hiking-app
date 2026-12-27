@@ -26,6 +26,8 @@ export const ui = $state({
   /** Choosing an area to download for offline use (shown over the map), or null. */
   /** Centre of the map view [lon, lat], kept up to date by the map. */
   mapCenter: null as null | [number, number],
+  /** A typed position marked on the map ("Go to coordinates"), [lon, lat]. */
+  goToMark: null as null | [number, number],
   areaPick: null as null | { kind: 'box' } | { kind: 'track'; trackId: string; halfWidthM: number },
 })
 

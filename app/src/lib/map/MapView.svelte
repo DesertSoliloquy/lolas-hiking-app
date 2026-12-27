@@ -477,6 +477,27 @@
     } else if (f.center) map.flyTo({ center: f.center, zoom: f.zoom ?? 15 })
   })
 
+  // A typed position ("Go to coordinates"): a pin until you tap it.
+  let goMarker: maplibregl.Marker | undefined
+  $effect(() => {
+    const p = ui.goToMark
+    const m = map
+    untrack(() => {
+      goMarker?.remove()
+      goMarker = undefined
+      if (!p || !m) return
+      const el = document.createElement('div')
+      el.className = 'lha-goto-pin'
+      el.dataset.testid = 'goto-pin'
+      el.title = 'Tap to remove'
+      el.addEventListener('click', (e) => {
+        e.stopPropagation()
+        ui.goToMark = null
+      })
+      goMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(p).addTo(m)
+    })
+  })
+
   // When the map tab comes back into view, make sure it fills the space.
   $effect(() => {
     if (visible && map) requestAnimationFrame(() => map?.resize())
@@ -558,5 +579,11 @@
     display: block;
     margin-top: 0.5rem;
     color: var(--muted);
+  }
+  :global(.lha-goto-pin) {
+    width: 26px;
+    height: 36px;
+    cursor: pointer;
+    background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 36'%3E%3Cpath d='M13 35C13 35 2 21 2 13a11 11 0 0122 0c0 8-11 22-11 22z' fill='%238a4fd1' stroke='white' stroke-width='2'/%3E%3Ccircle cx='13' cy='13' r='4' fill='white'/%3E%3C/svg%3E");
   }
 </style>

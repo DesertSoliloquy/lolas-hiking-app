@@ -1,7 +1,7 @@
 <script lang="ts">
   // Buttons and live panels floating over the map.
-  import { ui, toast } from '../ui/state.svelte'
-  import { data } from '../data/store.svelte'
+  import { flyToPoint, ui, toast } from '../ui/state.svelte'
+  import { blankWaypoint, data } from '../data/store.svelte'
   import { settings, saveSettings } from '../settings.svelte'
   import { isNative } from '../platform'
   import { openNewWaypoint, openTrack } from '../ui/editors.svelte'
@@ -14,7 +14,7 @@
   } from '../gps/gps.svelte'
   import { compass, compassAvailable, declination, magneticHeading, needsCalibration, startCompass, stopCompass, trueHeading } from '../gps/compass.svelte'
   import { bearing, compassPoint, distance } from '../geo/geo'
-  import { fmtDistance, fmtDistanceBoth, fmtDuration, fmtElevation, fmtPosition, fmtSpeedBoth } from '../geo/format'
+  import { fmtDistance, fmtDistanceBoth, fmtDuration, fmtElevation, fmtPosition, fmtSpeedBoth, parsePosition } from '../geo/format'
   import { BASE_MAPS } from '../offline/layers'
   import { endRoute, route, startRoute } from '../route/route.svelte'
   import { follow, OFF_ROUTE_M, stopFollowing, update as updateFollow } from '../route/follow.svelte'
@@ -140,6 +140,19 @@
 
   const heading = $derived(recorder.points.length && travelHeading())
 
+  // "Go to coordinates": type a position, go there and/or make a waypoint there.
+  let askGoto = $state(false)
+  let gotoText = $state('')
+  const gotoParsed = $derived(gotoText.trim() ? parsePosition(gotoText) : null)
+  function gotoThere(makeWaypoint: boolean) {
+    const p = gotoParsed
+    if (!p || typeof p === 'string') return
+    askGoto = false
+    ui.goToMark = [p.lon, p.lat]
+    flyToPoint(p.lon, p.lat, 15)
+    if (makeWaypoint) openNewWaypoint(blankWaypoint(p.lat, p.lon))
+  }
+
   /** Copy the position as plain decimal degrees (what other apps understand), and show it in the chosen style. */
   async function copyPosition(f: { lat: number; lon: number }) {
     const text = `${f.lat.toFixed(6)}, ${f.lon.toFixed(6)}`
@@ -188,6 +201,7 @@
     <button class="tool" class:on={settings.online} onclick={toggleOnline} data-testid="online-toggle">{settings.online ? '☁ Online' : '⨯ Offline'}</button>
   {/if}
   {#if compassAvailable}
+    <button class="tool" onclick={() => { gotoText = ''; askGoto = true }} data-testid="goto-open">✛ Go to</button>
     <button class="tool" class:on={compass.on} onclick={() => (compass.on ? stopCompass() : startCompass())} data-testid="compass-toggle">🧭 Compass</button>
   {/if}
   {#if ui.soloTrack}
@@ -296,6 +310,26 @@
     {fmtPosition(f.lat, f.lon, settings.coordFormat)}{#if f.ele != null}{' · '}{fmtElevation(f.ele, settings.units)}{/if}
   </button>
 {/snippet}
+
+{#if askGoto}
+  <Modal title="Go to coordinates" onclose={() => (askGoto = false)}>
+    <label class="field">Latitude and longitude, or UTM
+      <input bind:value={gotoText} placeholder="40.0036, -105.2997" autocomplete="off" autocapitalize="characters" spellcheck="false" data-testid="goto-input"
+        onkeydown={(e) => { if (e.key === 'Enter') gotoThere(false) }} />
+    </label>
+    <p class="small muted">Any of: 40.0036, -105.2997 · 40° 0.216′ N 105° 17.982′ W · 40°0'13"N 105°17'59"W · 13T 474419 4428200. West and south are negative, or use the letters.</p>
+    {#if typeof gotoParsed === 'string'}
+      <p class="small bad" data-testid="goto-error">{gotoParsed}</p>
+    {:else if gotoParsed}
+      <p class="small" data-testid="goto-preview">{fmtPosition(gotoParsed.lat, gotoParsed.lon, 'dd')}{settings.coordFormat !== 'dd' ? ` · ${fmtPosition(gotoParsed.lat, gotoParsed.lon, settings.coordFormat)}` : ''}</p>
+    {/if}
+    {#snippet footer()}
+      <button class="btn" onclick={() => (askGoto = false)}>Cancel</button>
+      <button class="btn" disabled={!gotoParsed || typeof gotoParsed === 'string'} onclick={() => gotoThere(true)} data-testid="goto-waypoint">Make a waypoint there</button>
+      <button class="btn primary" disabled={!gotoParsed || typeof gotoParsed === 'string'} onclick={() => gotoThere(false)} data-testid="goto-go">Go there</button>
+    {/snippet}
+  </Modal>
+{/if}
 
 {#if askStart}
   <Modal title="Start track" onclose={() => (askStart = false)}>
@@ -416,4 +450,5 @@
     text-align: left;
     cursor: pointer;
   }
+  .bad { color: var(--danger, #c62828); }
 </style>
