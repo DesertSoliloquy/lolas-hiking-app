@@ -33,7 +33,9 @@ def state_files():
     item = json.load(urllib.request.urlopen(req, timeout=120))
     files = item.get('files', [])
     # Some items keep the files in child items.
-    return {f['name']: f['url'] for f in files}
+    nm = next((f for f in files if '_NM_' in f['name']), None)
+    if nm: print('   file record keys:', {k: (str(v)[:90]) for k, v in nm.items() if k in ('url', 'downloadUri', 'size', 'contentType')})
+    return {f['name']: f.get('downloadUri') or f['url'] for f in files}
 
 
 def pick_layer(gdb):
@@ -59,6 +61,9 @@ def build_state(st, names, work, out):
     z = os.path.join(work, zname)
     print(f'{st}: downloading {zname}'); get(names[zname], z)
     print(f'   {os.path.getsize(z) / 1e6:.0f} MB')
+    if os.path.getsize(z) < 100_000:
+        print('   not a zip; starts with:', open(z, 'rb').read(300))
+        return None
     d = os.path.join(work, st); os.makedirs(d, exist_ok=True)
     zipfile.ZipFile(z).extractall(d); os.remove(z)
     gdbs = glob.glob(os.path.join(d, '**', '*.gdb'), recursive=True)
@@ -104,6 +109,8 @@ def main():
             print(f'{st}: FAILED {e}'); gj = None
         if gj:
             done.append(st); gjs.append(gj); sizes[st] = os.path.getsize(os.path.join(out, 'states', f'{st}.pmtiles'))
+    if not gjs:
+        sys.exit('Nothing built.')
     print('Building the all-states file')
     tippe(gjs, os.path.join(out, 'publicland.pmtiles'), ('--drop-densest-as-needed',))
     json.dump({'format': 1, 'source': 'USGS PAD-US 4.1', 'states': [{'code': s, 'bytes': sizes[s]} for s in done]},
