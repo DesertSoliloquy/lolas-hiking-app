@@ -29,6 +29,8 @@ export interface ImportedWaypoint {
 export interface ImportedTrack {
   name: string
   notes: string
+  /** An area (polygon outline), not a path. */
+  area?: boolean
   points: TrackPoint[]
   color: ColorId | null
   category: string | null
@@ -268,7 +270,7 @@ export function toKML(b: ExportBundle): string {
       `<Style id="wpt-${c.id}"><IconStyle><color>${kmlColor(c.hex)}</color><scale>1.0</scale>` +
         '<Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon></IconStyle></Style>',
     )
-    out.push(`<Style id="trk-${c.id}"><LineStyle><color>${kmlColor(c.hex)}</color><width>3</width></LineStyle></Style>`)
+    out.push(`<Style id="trk-${c.id}"><LineStyle><color>${kmlColor(c.hex)}</color><width>3</width></LineStyle><PolyStyle><color>${'40' + kmlColor(c.hex).slice(2)}</color></PolyStyle></Style>`)
   }
   // One Google Earth folder per category; uncategorised items at the top level.
   const groups = new Map<string | null, { w: Waypoint[]; t: ExportBundle['tracks'] }>()
@@ -299,6 +301,13 @@ export function toKML(b: ExportBundle): string {
       const pieces = splitSegments(points)
       if (pieces.length > 1) out.push('<MultiGeometry>')
       for (const piece of pieces) {
+        if (t.area) {
+          const ring = [...piece, piece[0]]
+          out.push('<Polygon><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>')
+          out.push(ring.map((p) => `${p.lon.toFixed(7)},${p.lat.toFixed(7)}`).join(' '))
+          out.push('</coordinates></LinearRing></outerBoundaryIs></Polygon>')
+          continue
+        }
         out.push('<LineString><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><coordinates>')
         out.push(piece.map((p) => `${p.lon.toFixed(7)},${p.lat.toFixed(7)}${p.ele != null ? ',' + p.ele.toFixed(1) : ''}`).join(' '))
         out.push('</coordinates></LineString>')
@@ -363,6 +372,20 @@ export function parseKML(text: string): ImportResult {
       if (points.length >= 2) res.tracks.push({ name, notes, points, color, category: folder })
       continue
     }
+    // Polygons (outer edges only; holes are left out) become an area, one ring per part.
+    const polys = byTag(pm, 'Polygon')
+    if (polys.length) {
+      const ring: TrackPoint[] = []
+      for (const pg of polys) {
+        const outer = byTag(pg, 'outerBoundaryIs')[0] ?? pg
+        const piece = openRing(parseCoords(byTag(outer, 'coordinates')[0]?.textContent ?? ''))
+        if (piece.length < 3) continue
+        if (ring.length) piece[0].seg = true
+        for (const p of piece) ring.push(p)
+      }
+      if (ring.length >= 3) res.tracks.push({ name, notes, points: ring, color, category: folder, area: true })
+      continue
+    }
     // Several lines in one placemark (MultiGeometry) are one track in pieces.
     const points: TrackPoint[] = []
     for (const ls of byTag(pm, 'LineString')) {
@@ -404,9 +427,10 @@ export function toGeoJSON(b: ExportBundle): string {
   for (const { track: t, points } of b.tracks) {
     features.push({
       type: 'Feature',
-      geometry: geoLine(points),
+      geometry: t.area ? geoPolygon(points) : geoLine(points),
       properties: {
         name: t.name,
+        ...(t.area ? { area_m2: Math.round(t.stats.areaM2 ?? 0) } : {}),
         start_caption: t.startCaption,
         end_caption: t.endCaption,
         color: colorHex(t.color),
@@ -451,6 +475,16 @@ export function parseGeoJSON(text: string): ImportResult {
     } else if (g.type === 'LineString') {
       const points = toPts(g.coordinates ?? [], p.times ?? p.coordTimes)
       if (points.length >= 2) res.tracks.push({ name, notes, points, color, category })
+    } else if (g.type === 'Polygon' || g.type === 'MultiPolygon') {
+      const polys = (g.type === 'Polygon' ? [g.coordinates ?? []] : g.coordinates ?? []) as number[][][][]
+      const ring: TrackPoint[] = []
+      for (const poly of polys) {
+        const piece = openRing(toPts(poly[0] ?? [])) // outer edge; holes are left out
+        if (piece.length < 3) continue
+        if (ring.length) piece[0].seg = true
+        for (const p of piece) ring.push(p)
+      }
+      if (ring.length >= 3) res.tracks.push({ name, notes, points: ring, color, category, area: true })
     } else if (g.type === 'MultiLineString') {
       const points: TrackPoint[] = []
       for (const line of (g.coordinates ?? []) as number[][][]) {
@@ -596,6 +630,23 @@ export function exportBundle(b: ExportBundle, format: ExportFormat): { data: str
 export function fileName(title: string, ext: string): string {
   const base = title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'export'
   return `${base}.${ext}`
+}
+
+/** Rings closed again (first point repeated), as GeoJSON and KML expect. */
+function geoPolygon(points: TrackPoint[]) {
+  const rings = splitSegments(points).map((r) => [...r, r[0]].map((p) => [p.lon, p.lat]))
+  return rings.length > 1
+    ? { type: 'MultiPolygon' as const, coordinates: rings.map((r) => [r]) }
+    : { type: 'Polygon' as const, coordinates: [rings[0] ?? []] }
+}
+
+/** A ring as stored: without the repeated closing point. */
+function openRing(pts: TrackPoint[]): TrackPoint[] {
+  if (pts.length > 1) {
+    const f = pts[0], l = pts[pts.length - 1]
+    if (f.lat === l.lat && f.lon === l.lon) return pts.slice(0, -1)
+  }
+  return pts
 }
 
 function geoLine(points: TrackPoint[]) {

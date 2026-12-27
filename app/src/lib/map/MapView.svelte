@@ -163,7 +163,7 @@
     if (shownSquares === sig) setDeviceTrails(m, { type: 'FeatureCollection', features })
   }
 
-  const placing = () => ui.mapMode === 'add' || ui.mapMode === 'route'
+  const placing = () => ui.mapMode === 'add' || ui.mapMode === 'route' || ui.mapMode === 'area'
 
   // USGS Topo has its own contours and shading, so ours are hidden on it.
   const ownTerrain = (on: boolean) => on && settings.baseMap !== 'usgs-topo'
@@ -300,6 +300,12 @@
       return
     }
     const wf = hit(m, point, LAYER.waypoints)
+    if (ui.mapMode === 'area') {
+      // A tap on a waypoint uses the waypoint's exact position (survey corners, for example).
+      const w = wf ? data.waypoints.find((x) => x.id === wf.properties.id) : undefined
+      ui.areaDraft = [...ui.areaDraft, w ? { lat: w.lat, lon: w.lon } : { lat: ll.lat, lon: ll.lng }]
+      return
+    }
     if (ui.mapMode === 'measure') {
       if (!wf) return
       const id = wf.properties.id as string
@@ -475,6 +481,35 @@
       if (w === e && s === n) map.flyTo({ center: [w, s], zoom: 15 })
       else map.fitBounds([[w, s], [e, n]], { padding: 50, maxZoom: 16, duration: 800 })
     } else if (f.center) map.flyTo({ center: f.center, zoom: f.zoom ?? 15 })
+  })
+
+  // The area being drawn: its outline so far and its corners.
+  $effect(() => {
+    const pts = ui.areaDraft
+    const drawing = ui.mapMode === 'area'
+    void styleGen
+    const m = map
+    if (!m || !ready) return
+    untrack(() => {
+      const ID = 'lha-area-draft'
+      const coords = pts.map((p) => [p.lon, p.lat])
+      const fc: GeoJSON.FeatureCollection = {
+        type: 'FeatureCollection',
+        features: !drawing ? [] : [
+          ...(coords.length >= 3 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: [[...coords, coords[0]]] } }] : []),
+          ...(coords.length === 2 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: coords } }] : []),
+          ...coords.map((c) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: c } })),
+        ],
+      }
+      const src = m.getSource(ID) as maplibregl.GeoJSONSource | undefined
+      if (src) src.setData(fc)
+      else {
+        m.addSource(ID, { type: 'geojson', data: fc })
+        m.addLayer({ id: ID + '-fill', type: 'fill', source: ID, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#8a4fd1', 'fill-opacity': 0.15 } })
+        m.addLayer({ id: ID + '-line', type: 'line', source: ID, filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#8a4fd1', 'line-width': 3, 'line-dasharray': [2, 1] } })
+        m.addLayer({ id: ID + '-pts', type: 'circle', source: ID, filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 6, 'circle-color': '#fff', 'circle-stroke-color': '#8a4fd1', 'circle-stroke-width': 3 } })
+      }
+    })
   })
 
   // A typed position ("Go to coordinates"): a pin until you tap it.

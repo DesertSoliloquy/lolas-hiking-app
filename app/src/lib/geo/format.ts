@@ -23,6 +23,18 @@ export function fmtElevation(metres: number | null, units: Units): string {
   return units === 'imperial' ? `${Math.round(metres * 3.28084).toLocaleString()} ft` : `${Math.round(metres).toLocaleString()} m`
 }
 
+/** An area's size: acres (and square miles when big), or hectares (and km²). */
+export function fmtArea(m2: number, units: Units): string {
+  if (units === 'imperial') {
+    const acres = m2 / 4046.8564224
+    if (acres >= 640) return `${(acres / 640).toFixed(2)} sq mi (${Math.round(acres).toLocaleString()} acres)`
+    return `${acres < 10 ? acres.toFixed(2) : acres.toFixed(1)} acres`
+  }
+  const ha = m2 / 10000
+  if (ha >= 100) return `${(ha / 100).toFixed(2)} km² (${Math.round(ha).toLocaleString()} ha)`
+  return `${ha < 10 ? ha.toFixed(2) : ha.toFixed(1)} ha`
+}
+
 export function fmtSpeedBoth(metresPerSecond: number | null): string {
   if (metresPerSecond == null || !Number.isFinite(metresPerSecond)) return '—'
   return `${(metresPerSecond * 3.6).toFixed(1)} km/h · ${(metresPerSecond * 2.236936).toFixed(1)} mph`

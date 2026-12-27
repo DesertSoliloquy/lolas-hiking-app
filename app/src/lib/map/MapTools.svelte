@@ -1,7 +1,7 @@
 <script lang="ts">
   // Buttons and live panels floating over the map.
   import { flyToPoint, ui, toast } from '../ui/state.svelte'
-  import { blankWaypoint, data } from '../data/store.svelte'
+  import { blankTrack, blankWaypoint, data, saveTrack } from '../data/store.svelte'
   import { settings, saveSettings } from '../settings.svelte'
   import { isNative } from '../platform'
   import { openNewWaypoint, openTrack } from '../ui/editors.svelte'
@@ -13,8 +13,8 @@
     startDeviceGps, stopDeviceGps, openLocationSettings,
   } from '../gps/gps.svelte'
   import { compass, compassAvailable, declination, magneticHeading, needsCalibration, startCompass, stopCompass, trueHeading } from '../gps/compass.svelte'
-  import { bearing, compassPoint, distance } from '../geo/geo'
-  import { fmtDistance, fmtDistanceBoth, fmtDuration, fmtElevation, fmtPosition, fmtSpeedBoth, parsePosition } from '../geo/format'
+  import { bearing, compassPoint, distance, polygonArea } from '../geo/geo'
+  import { fmtArea, fmtDistance, fmtDistanceBoth, fmtDuration, fmtElevation, fmtPosition, fmtSpeedBoth, parsePosition } from '../geo/format'
   import { BASE_MAPS } from '../offline/layers'
   import { endRoute, route, startRoute } from '../route/route.svelte'
   import { follow, OFF_ROUTE_M, stopFollowing, update as updateFollow } from '../route/follow.svelte'
@@ -91,6 +91,18 @@
     ui.measure = []
     if (ui.mapMode === 'add') toast('Tap the map where the waypoint goes.')
     if (ui.mapMode === 'measure') toast('Tap two waypoints.')
+    ui.areaDraft = []
+  }
+
+  // Drawing an area: tap its corners, then save it (it opens so you can name it).
+  const draftArea = $derived(ui.areaDraft.length >= 3 ? polygonArea(ui.areaDraft) : 0)
+  async function finishArea() {
+    const pts = ui.areaDraft.map((p) => ({ lat: p.lat, lon: p.lon, ele: null, time: null, accuracy: null }))
+    if (pts.length < 3) return
+    const t = await saveTrack(blankTrack({ area: true, color: 'purple' }), pts)
+    ui.areaDraft = []
+    ui.mapMode = 'browse'
+    openTrack(t.id)
   }
 
   // Start / stop track dialogs (captions)
@@ -194,6 +206,7 @@
   {:else}
   <button class="tool" class:on={ui.mapMode === 'add'} onclick={() => setMode('add')} data-testid="add-waypoint">＋ Waypoint</button>
   <button class="tool" class:on={ui.mapMode === 'measure'} onclick={() => setMode('measure')} data-testid="measure">⇔ Measure</button>
+  <button class="tool" class:on={ui.mapMode === 'area'} onclick={() => setMode('area')} data-testid="draw-area">⬠ Area</button>
   <button class="tool" class:on={route.active} onclick={() => (route.active ? endRoute() : startRoute())} data-testid="plan-route">✎ Route</button>
   <button class="tool" onclick={nextBase} title="Switch map: Map, Topo, Photo" data-testid="base-toggle">▦ {baseLabel}</button>
   {#if isNative}
@@ -304,6 +317,23 @@
     </div>
   {/if}
 </div>
+
+{#if ui.mapMode === 'area'}
+  <div class="area-panel" data-testid="area-draw">
+    <div>
+      {#if ui.areaDraft.length < 3}
+        Tap the corners of the area ({ui.areaDraft.length} so far, 3 or more). Tap a waypoint to use its exact spot.
+      {:else}
+        {ui.areaDraft.length} corners · <strong>{fmtArea(draftArea, settings.units)}</strong>
+      {/if}
+    </div>
+    <div class="row">
+      <button class="btn small" disabled={!ui.areaDraft.length} onclick={() => (ui.areaDraft = ui.areaDraft.slice(0, -1))} data-testid="area-undo">↶ Undo</button>
+      <button class="btn small" onclick={() => setMode('area')}>Cancel</button>
+      <button class="btn small primary" disabled={ui.areaDraft.length < 3} onclick={finishArea} data-testid="area-finish">Save area</button>
+    </div>
+  </div>
+{/if}
 
 {#snippet coords(f: { lat: number; lon: number; ele: number | null })}
   <button class="coords" onclick={() => copyPosition(f)} title="Copy" data-testid="gps-coords">
@@ -451,4 +481,23 @@
     cursor: pointer;
   }
   .bad { color: var(--danger, #c62828); }
+  .area-panel {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(70px + env(safe-area-inset-bottom));
+    max-width: 30rem;
+    margin: 0 auto;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    box-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.9rem;
+  }
+  .area-panel .row { display: flex; gap: 8px; justify-content: flex-end; }
 </style>

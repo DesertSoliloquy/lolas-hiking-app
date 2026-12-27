@@ -70,6 +70,8 @@ export interface TrackStats {
   duration: number | null // milliseconds, when times exist
   pointCount: number
   bbox: [number, number, number, number] | null // west, south, east, north
+  /** For an area: its size in square metres (distance is then the distance around it). */
+  areaM2?: number
 }
 
 export interface Track extends Stamped {
@@ -85,6 +87,9 @@ export interface Track extends Stamped {
   pointsAt?: number
   /** Set on a trail downloaded from the US trails layer (its id there). */
   trailId?: string
+  /** An area (polygon), not a path: the points go around it and it closes by itself.
+   *  Several rings (pieces) are several parts of one area. */
+  area?: boolean
 }
 
 export function newId(): string {

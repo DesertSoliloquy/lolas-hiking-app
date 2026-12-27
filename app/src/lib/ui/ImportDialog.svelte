@@ -93,7 +93,7 @@
 
       for (const t of result.tracks) {
         const saved = await saveTrack(
-          blankTrack({ name: t.name, startCaption: t.notes, color: t.color ?? 'blue', categoryId: await catFor(t.category) }),
+          blankTrack({ name: t.name, startCaption: t.notes, color: t.color ?? (t.area ? 'purple' : 'blue'), categoryId: await catFor(t.category), ...(t.area ? { area: true } : {}) }),
           t.points,
         )
         grow(saved.stats.bbox)

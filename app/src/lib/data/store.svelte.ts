@@ -3,7 +3,7 @@
 // (The phone apps will put the same records in SQLite in milestone 5.)
 
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import { trackStats } from '../geo/geo'
+import { perimeter, polygonArea, trackStats } from '../geo/geo'
 import {
   newId,
   type Category,
@@ -173,12 +173,18 @@ export async function saveTrack(t: Track, points?: TrackPoint[]): Promise<Track>
   if (points) {
     row.pointsAt = row.updatedAt
     row.stats = trackStats(points)
+    if (row.area) {
+      row.stats.areaM2 = polygonArea(points)
+      row.stats.distance = perimeter(points)
+    }
     const times = points.map((p) => p.time).filter((x): x is number => x != null)
     if (row.startedAt == null && times.length) row.startedAt = times[0]
     if (row.endedAt == null && times.length) row.endedAt = times[times.length - 1]
   }
   if (!row.name.trim()) {
-    row.name = row.startedAt ? `Track ${new Date(row.startedAt).toLocaleDateString()}` : `Track ${data.tracks.length + 1}`
+    row.name = row.area
+      ? `Area ${data.tracks.filter((x) => x.area).length + 1}`
+      : row.startedAt ? `Track ${new Date(row.startedAt).toLocaleDateString()}` : `Track ${data.tracks.length + 1}`
   }
   const tx = d.transaction(['tracks', 'trackPoints'], 'readwrite')
   await tx.objectStore('tracks').put(row)

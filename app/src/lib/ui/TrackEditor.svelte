@@ -8,7 +8,7 @@
   import { data, deleteTrack, getTrackPoints, saveTrack } from '../data/store.svelte'
   import type { TrackPoint } from '../data/types'
   import { settings } from '../settings.svelte'
-  import { fmtDateTime, fmtDistance, fmtDuration, fmtElevation } from '../geo/format'
+  import { fmtArea, fmtDateTime, fmtDistance, fmtDuration, fmtElevation } from '../geo/format'
   import { fillElevations, tilesNeeded } from '../geo/elevation'
   import { startFollowing } from '../route/follow.svelte'
 
@@ -105,7 +105,7 @@
 </script>
 
 {#if t}
-  <Modal title="Track" onclose={close} wide>
+  <Modal title={t.area ? 'Area' : 'Track'} onclose={close} wide>
     <label class="field">Name <input bind:value={t.name} data-testid="trk-name" /></label>
     <div class="grid2">
       <label class="field">
@@ -117,6 +117,14 @@
       </label>
       <ColorSelect bind:value={t.color} label="Line color" />
     </div>
+    {#if t.area}
+    <label class="field">Notes <input bind:value={t.startCaption} /></label>
+    <dl class="stats" data-testid="area-stats">
+      <div><dt>Area</dt><dd>{fmtArea(t.stats.areaM2 ?? 0, settings.units)}</dd></div>
+      <div><dt>Distance around</dt><dd>{fmtDistance(t.stats.distance, settings.units)}</dd></div>
+      <div><dt>Corners</dt><dd>{t.stats.pointCount.toLocaleString()}</dd></div>
+    </dl>
+    {:else}
     <label class="field">Start caption <input bind:value={t.startCaption} /></label>
     <label class="field">End caption <input bind:value={t.endCaption} /></label>
 
@@ -139,13 +147,14 @@
         {/if}
       </p>
     {/if}
+    {/if}
     <p class="muted small">
-      {#if t.startedAt}{fmtDateTime(t.startedAt)} to {fmtDateTime(t.endedAt)} · {/if}{t.stats.pointCount.toLocaleString()} points
+      {#if t.startedAt}{fmtDateTime(t.startedAt)} to {fmtDateTime(t.endedAt)} · {/if}{t.stats.pointCount.toLocaleString()} {t.area ? 'corners' : 'points'}
     </p>
     <div class="row wrap">
       <button class="btn" onclick={() => show(false)}>Show on map</button>
-      <button class="btn" onclick={() => show(true)}>Show only this track</button>
-      <button class="btn" onclick={followIt} data-testid="trk-follow">Follow</button>
+      <button class="btn" onclick={() => show(true)}>Show only this {t.area ? 'area' : 'track'}</button>
+      {#if !t.area}<button class="btn" onclick={followIt} data-testid="trk-follow">Follow</button>{/if}
       <button class="btn" onclick={exportOne}>Export</button>
     </div>
     {#snippet footer()}

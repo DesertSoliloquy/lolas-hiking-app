@@ -233,3 +233,32 @@ export function headingFromRecent(points: { lat: number; lon: number }[], minMet
   if (distance(a.lat, a.lon, b.lat, b.lon) < minMetres) return null
   return bearing(a.lat, a.lon, b.lat, b.lon)
 }
+
+/** Size of an area in square metres (each piece is a ring; rings close by themselves). */
+export function polygonArea(points: { lat: number; lon: number; seg?: boolean }[]): number {
+  const R = 6371008.8
+  let total = 0
+  for (const ring of splitSegments(points)) {
+    if (ring.length < 3) continue
+    let sum = 0
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]
+      const b = ring[(i + 1) % ring.length]
+      sum += ((b.lon - a.lon) * Math.PI) / 180 * (2 + Math.sin((a.lat * Math.PI) / 180) + Math.sin((b.lat * Math.PI) / 180))
+    }
+    total += Math.abs((sum * R * R) / 2)
+  }
+  return total
+}
+
+/** Distance around an area: each ring plus its closing side. */
+export function perimeter(points: { lat: number; lon: number; seg?: boolean }[]): number {
+  let d = 0
+  for (const ring of splitSegments(points)) {
+    if (ring.length < 2) continue
+    for (let i = 1; i < ring.length; i++) d += distance(ring[i - 1].lat, ring[i - 1].lon, ring[i].lat, ring[i].lon)
+    const f = ring[0], l = ring[ring.length - 1]
+    if (f.lat !== l.lat || f.lon !== l.lon) d += distance(l.lat, l.lon, f.lat, f.lon)
+  }
+  return d
+}

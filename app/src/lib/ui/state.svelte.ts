@@ -1,7 +1,7 @@
 // What the screens are showing right now. Not saved anywhere.
 
 export type Tab = 'map' | 'waypoints' | 'tracks' | 'maps' | 'sync' | 'settings' | 'about'
-export type MapMode = 'browse' | 'add' | 'measure' | 'route'
+export type MapMode = 'browse' | 'add' | 'measure' | 'route' | 'area'
 
 export const ui = $state({
   tab: 'map' as Tab,
@@ -28,6 +28,8 @@ export const ui = $state({
   mapCenter: null as null | [number, number],
   /** A typed position marked on the map ("Go to coordinates"), [lon, lat]. */
   goToMark: null as null | [number, number],
+  /** Corners tapped so far while drawing an area. */
+  areaDraft: [] as { lat: number; lon: number }[],
   areaPick: null as null | { kind: 'box' } | { kind: 'track'; trackId: string; halfWidthM: number },
 })
 

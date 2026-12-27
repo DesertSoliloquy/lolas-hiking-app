@@ -14,6 +14,7 @@ export const LAYER = {
   trackLabels: 'lha-track-labels',
   tracks: 'lha-tracks',
   trackCasing: 'lha-tracks-casing',
+  areaFill: 'lha-area-fill-own',
   measure: 'lha-measure',
   accuracy: 'lha-accuracy',
   accuracyEdge: 'lha-accuracy-edge',
@@ -33,6 +34,14 @@ export function addOverlays(map: MLMap): void {
   }
   if (map.getLayer(LAYER.tracks)) return
 
+  // Your own areas: a light wash of their colour inside the outline.
+  map.addLayer({
+    id: LAYER.areaFill,
+    type: 'fill',
+    source: 'lha-tracks',
+    filter: ['==', ['get', 'area'], true],
+    paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.15 },
+  })
   map.addLayer({
     id: LAYER.trackCasing,
     type: 'line',
@@ -174,11 +183,16 @@ export function setTracks(map: MLMap, tracks: { track: Track; points: { lat: num
     type: 'FeatureCollection',
     features: tracks.map(({ track, points }) => ({
       type: 'Feature',
-      geometry: {
-        type: 'MultiLineString',
-        coordinates: splitSegments(points).map((piece) => piece.map((p) => [p.lon, p.lat])),
-      },
-      properties: { id: track.id, name: track.name, color: colorHex(track.color) },
+      geometry: track.area
+        ? {
+            type: 'MultiPolygon',
+            coordinates: splitSegments(points).filter((r) => r.length >= 3).map((r) => [[...r, r[0]].map((p) => [p.lon, p.lat])]),
+          }
+        : {
+            type: 'MultiLineString',
+            coordinates: splitSegments(points).map((piece) => piece.map((p) => [p.lon, p.lat])),
+          },
+      properties: { id: track.id, name: track.name, color: colorHex(track.color), area: !!track.area },
     })),
   })
 }

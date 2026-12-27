@@ -8,7 +8,7 @@
   import { dialogs } from '../ui/dialogs.svelte'
   import { flyToBBox, ui } from '../ui/state.svelte'
   import { settings } from '../settings.svelte'
-  import { fmtDistance, fmtDuration, fmtElevation } from '../geo/format'
+  import { fmtArea, fmtDistance, fmtDuration, fmtElevation } from '../geo/format'
   import TrailSearch from './TrailSearch.svelte'
 
   let search = $state('')
@@ -114,7 +114,11 @@
           <button class="grow linklike" onclick={() => (selecting ? togglePick(t.id) : openTrack(t.id))} data-testid="trk-row">
             <span class="name">{t.name}</span>
             <span class="muted small">
-              {fmtDistance(t.stats.distance, settings.units)} · {fmtDuration(t.stats.duration)} · ↑{fmtElevation(t.stats.gain, settings.units)}
+              {#if t.area}
+                Area · {fmtArea(t.stats.areaM2 ?? 0, settings.units)} · {fmtDistance(t.stats.distance, settings.units)} around
+              {:else}
+                {fmtDistance(t.stats.distance, settings.units)} · {fmtDuration(t.stats.duration)} · ↑{fmtElevation(t.stats.gain, settings.units)}
+              {/if}
               {#if t.startedAt}· {new Date(t.startedAt).toLocaleDateString()}{/if}
             </span>
           </button>
