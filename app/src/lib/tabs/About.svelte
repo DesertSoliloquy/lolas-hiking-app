@@ -1,10 +1,24 @@
 <script lang="ts">
   import { APP_NAME, APP_VERSION } from '../config'
+  import { isNative } from '../platform'
+  const REPO = 'https://github.com/DesertSoliloquy/lolas-hiking-app'
 </script>
 
 <article class="page">
   <h1>{APP_NAME}</h1>
   <p class="muted">Version {APP_VERSION} · web engine {navigator.userAgent.match(/(Chrome|Version)\/[\d.]+/)?.[0] ?? 'unknown'}</p>
+
+  {#if !isNative}
+    <h2>Get the app for your phone</h2>
+    <div class="get" data-testid="get-apps">
+      <p>
+        <strong>Android</strong> (8 or newer): <a href="{REPO}/releases/download/android/lolas-hiking-app.apk">download the app</a>.
+        It isn't on Google Play, so first read the <a href="{REPO}/blob/main/ANDROID.md" target="_blank" rel="noopener">short install guide</a>.
+      </p>
+      <p><strong>iPhone</strong>: coming soon, through Apple's TestFlight.</p>
+      <p class="muted small">The phone apps work with no signal: download maps and trails before you go. They are free, like this website.</p>
+    </div>
+  {/if}
 
   <h2>Who is Lola?</h2>
   <p>
@@ -91,4 +105,5 @@
     font-style: normal;
     white-space: nowrap;
   }
+  .get p { margin: 0.3rem 0; }
 </style>
