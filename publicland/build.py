@@ -64,7 +64,7 @@ def main():
             if k.lower().endswith('.parquet') and table.lower().replace('_', '') in k.lower().replace('_', ''):
                 return 'https://s3-west.nrp-nautilus.io/public-padus/' + k
         return f'{LOOKUP}{table}.parquet'
-    for table, field in (('Mang_Name', 'mgr'), ('Mang_Type', 'mtype'), ('Desig_Type', 'des'), ('Pub_Access', 'access'), ('Own_Type', 'otype')):
+    for table, field in (('Agency_Name', 'mgr'), ('Agency_Type', 'mtype'), ('Designation_Type', 'des'), ('Public_Access', 'access')):
         try:
             rows = con.execute(f"SELECT * FROM read_parquet('{find(table)}')").fetchall()
             names_ = [d[0] for d in con.description]
