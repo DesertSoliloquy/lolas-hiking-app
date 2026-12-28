@@ -12,7 +12,7 @@
     recorder, startAveraging, startRecording, stopRecording, travelHeading, abandonRecording,
     startDeviceGps, stopDeviceGps, openLocationSettings,
   } from '../gps/gps.svelte'
-  import { compass, compassAvailable, declination, magneticHeading, needsCalibration, startCompass, stopCompass, trueHeading } from '../gps/compass.svelte'
+  import { compass, compassAvailable, cycleCompass, declination, magneticHeading, needsCalibration, trueHeading } from '../gps/compass.svelte'
   import { bearing, compassPoint, distance, polygonArea } from '../geo/geo'
   import { fmtArea, fmtDistance, fmtDistanceBoth, fmtDuration, fmtElevation, fmtPosition, fmtSpeedBoth, parsePosition } from '../geo/format'
   import { BASE_MAPS } from '../offline/layers'
@@ -215,7 +215,7 @@
   {/if}
   <button class="tool" onclick={() => { gotoText = ''; askGoto = true }} data-testid="goto-open">✛ Go to</button>
   {#if compassAvailable}
-    <button class="tool" class:on={compass.on} onclick={() => (compass.on ? stopCompass() : startCompass())} data-testid="compass-toggle">🧭 Compass</button>
+    <button class="tool" class:on={compass.on} onclick={cycleCompass} data-testid="compass-toggle">🧭 Compass</button>
   {/if}
   {#if ui.soloTrack}
     <button class="tool" onclick={() => (ui.soloTrack = null)}>Show all tracks</button>
@@ -260,6 +260,13 @@
         {#if needsCalibration()}
           <div class="warn small" data-testid="compass-calibrate">Compass is unsure: move the phone in a figure 8 a few times.</div>
         {/if}
+        <div class="small hint" data-testid="compass-hint">
+          {#if !compass.turnMap}
+            Tap <strong>Compass</strong> again to turn the map with you.
+          {:else}
+            The map turns with you: the way you face is up. {gps.fix ? '' : 'Turn GPS on to see where you are. '}Tap <strong>Compass</strong> again for north up.
+          {/if}
+        </div>
       {/if}
     </div>
   {/if}
@@ -463,6 +470,7 @@
   }
   .panel progress { width: 100%; }
   .heading strong { font-size: 1.25rem; }
+  .hint { max-width: 17rem; }
   .panel.off { border-color: #c62828; box-shadow: 0 0 0 2px #c62828; }
   .warn { color: #c62828; font-weight: 700; }
   .small { font-size: 0.85rem; }

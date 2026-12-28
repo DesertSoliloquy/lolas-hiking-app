@@ -256,13 +256,14 @@
     })
 
     m.on('load', () => (ui.mapCenter = center = [m.getCenter().lng, m.getCenter().lat]))
-    m.on('moveend', () => {
+    m.on('moveend', (e) => {
+      if ((e as { lhaTurn?: boolean }).lhaTurn) return // the compass turning the map: nothing moved
       if (settings.showTrails && trailsMode() === 'device') refreshDeviceTrails(m)
       const c = m.getCenter()
       ui.mapCenter = center = [c.lng, c.lat]
       localStorage.setItem(
         VIEW_KEY,
-        JSON.stringify({ center: [c.lng, c.lat], zoom: m.getZoom(), bearing: m.getBearing() }),
+        JSON.stringify({ center: [c.lng, c.lat], zoom: m.getZoom(), bearing: compass.turnMap ? 0 : m.getBearing() }),
       )
     })
 
@@ -505,6 +506,47 @@
     meBtn?.classList.toggle('on', on)
   })
 
+  // Compass, "turn the map": the way the device points is at the top of the screen, so a waypoint
+  // shown above your dot is straight ahead. Starts centred on you; dragging the map stops the centring.
+  $effect(() => {
+    const m = map
+    if (!compass.turnMap || !m || !ready) return
+    untrack(() => {
+      const f = gps.fix
+      if (!f) return
+      followMe = true
+      m.easeTo({ center: [f.lon, f.lat], duration: 500 })
+    })
+    // Never turn while a finger is on the map: it would cancel the pinch or drag.
+    const box = m.getCanvasContainer()
+    let touching = false
+    const down = () => (touching = true)
+    const up = (e: Event) => (touching = 'touches' in e && (e as TouchEvent).touches.length > 0)
+    box.addEventListener('touchstart', down, { passive: true })
+    box.addEventListener('mousedown', down)
+    window.addEventListener('touchend', up)
+    window.addEventListener('touchcancel', up)
+    window.addEventListener('mouseup', up)
+    let frame = requestAnimationFrame(function turn() {
+      frame = requestAnimationFrame(turn)
+      if (touching || m.isMoving()) return
+      const c = m.getCenter()
+      const h = trueHeading(gps.fix?.lat ?? c.lat, gps.fix?.lon ?? c.lng)
+      if (h == null) return
+      const diff = ((((h - m.getBearing()) % 360) + 540) % 360) - 180 // the short way round
+      if (Math.abs(diff) > 0.5) m.setBearing(m.getBearing() + diff * 0.2, { lhaTurn: true })
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      box.removeEventListener('touchstart', down)
+      box.removeEventListener('mousedown', down)
+      window.removeEventListener('touchend', up)
+      window.removeEventListener('touchcancel', up)
+      window.removeEventListener('mouseup', up)
+      m.easeTo({ bearing: 0, duration: 500 }) // back to north up
+    }
+  })
+
   // Each new reading moves the map along, unless it is still flying there.
   $effect(() => {
     const f = gps.fix
@@ -542,6 +584,7 @@
   $effect(() => {
     const f = ui.flyTo
     if (!f || !map) return
+    followMe = false // asked to look somewhere else
     if (f.bbox) {
       const [w, s, e, n] = f.bbox
       if (w === e && s === n) map.flyTo({ center: [w, s], zoom: 15 })

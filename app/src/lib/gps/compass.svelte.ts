@@ -11,6 +11,8 @@ import { isNative, platform, TEST_MODE } from '../platform'
 
 export const compass = $state({
   on: false,
+  /** The map turns so that the way the device points is at the top. */
+  turnMap: false,
   /** Heading from the sensor, degrees: magnetic on Android, true on iPhone. */
   raw: null as number | null,
   /** 0 unreliable, 1 low, 2 medium, 3 high, -1 unknown (Android only). */
@@ -44,6 +46,28 @@ export function norm(d: number): number {
   return ((d % 360) + 360) % 360
 }
 
+/**
+ * The iPhone reports the way the TOP OF THE PHONE points, even when the screen is sideways, so add
+ * how far the screen is turned (window.orientation: 90, -90 or 180). Android has already done this.
+ */
+export function screenHeading(heading: number, turned: number): number {
+  return norm(heading + turned)
+}
+
+function screenTurn(): number {
+  return (window as { orientation?: number }).orientation ?? screen.orientation?.angle ?? 0
+}
+
+/** The Compass button: off, then the compass box, then the box and a turning map, then off. */
+export function cycleCompass(): void {
+  if (!compass.on) void startCompass()
+  else if (!compass.turnMap && !compass.error) compass.turnMap = true
+  else {
+    compass.turnMap = false
+    void stopCompass()
+  }
+}
+
 let handles: PluginListenerHandle[] = []
 let noReading: ReturnType<typeof setTimeout> | undefined
 
@@ -54,7 +78,9 @@ export async function startCompass(): Promise<void> {
   compass.raw = null
   if (!isNative) return // browser tests feed readings through window.__lhaHeading
   try {
-    handles.push(await CapgoCompass.addListener('headingChange', (e) => { compass.raw = norm(e.value) }))
+    handles.push(await CapgoCompass.addListener('headingChange', (e) => {
+      compass.raw = platform === 'ios' ? screenHeading(e.value, screenTurn()) : norm(e.value)
+    }))
     if (platform === 'android') {
       handles.push(await CapgoCompass.addListener('accuracyChange', (e) => { compass.accuracy = e.accuracy }))
       await CapgoCompass.watchAccuracy()
