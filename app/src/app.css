@@ -240,3 +240,9 @@ body.lha-recording .maplibregl-ctrl-top-right {
     transform: rotate(360deg);
   }
 }
+
+/* Fold arrow on category groups (Waypoints and Tracks lists). */
+.fold { display: inline-block; width: 1em; font-size: 1.2em; line-height: 1; text-align: center; color: var(--muted); }
+.fold.open { transform: rotate(90deg); }
+.grouphead { color: var(--ink); font: inherit; }
+.foldall { display: flex; gap: 6px; justify-content: flex-end; margin: 0.25rem 0 -0.25rem; }

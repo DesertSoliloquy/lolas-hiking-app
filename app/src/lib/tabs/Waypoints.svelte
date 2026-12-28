@@ -7,10 +7,10 @@
   import { settings } from '../settings.svelte'
   import { fmtElevation, fmtPosition } from '../geo/format'
   import { toast } from '../ui/state.svelte'
+  import { openGroups, setGroups, toggleGroup } from '../ui/fold.svelte'
 
   let search = $state('')
   let editingCat: Category | null = $state(null)
-  let collapsed: Record<string, boolean> = $state({})
 
   const groups = $derived.by(() => {
     const q = search.trim().toLowerCase()
@@ -23,8 +23,10 @@
         waypoints: data.waypoints.filter((w) => (w.categoryId ?? null) === (cat?.id ?? null) && (match(w.name) || match(w.notes))),
         trackCount: data.tracks.filter((t) => (t.categoryId ?? null) === (cat?.id ?? null)).length,
       }))
-      .filter((g) => g.cat || g.waypoints.length)
+      .filter((g) => (q ? g.waypoints.length : g.cat || g.waypoints.length))
   })
+  // While searching, every group with a match is open, so the matches show at once.
+  const isOpen = (key: string) => !!search.trim() || groups.length === 1 || !!openGroups['w:' + key]
 
   function exportCategory(cat: Category | null) {
     const id = cat?.id ?? null
@@ -94,10 +96,19 @@
     <p class="muted">No waypoints yet. On the Map tab, tap <strong>Add waypoint</strong> and then tap the map, or import a file.</p>
   {/if}
 
+  {#if groups.length > 1 && !search.trim()}
+    <div class="foldall">
+      <button class="btn small" onclick={() => setGroups(groups.map((g) => 'w:' + g.key), true)} data-testid="wpt-open-all">Open all</button>
+      <button class="btn small" onclick={() => setGroups(groups.map((g) => 'w:' + g.key), false)} data-testid="wpt-close-all">Close all</button>
+    </div>
+  {/if}
+  {#if search.trim() && !groups.length}<p class="muted">No waypoints match.</p>{/if}
+
   {#each groups as g (g.key)}
     <section class="group">
       <header>
-        <button class="grouphead" onclick={() => (collapsed[g.key] = !collapsed[g.key])} aria-expanded={!collapsed[g.key]}>
+        <button class="grouphead" onclick={() => toggleGroup('w:' + g.key)} aria-expanded={isOpen(g.key)} data-testid="wpt-group">
+          <span class="fold" class:open={isOpen(g.key)} aria-hidden="true">▸</span>
           <span class="dot" style:background={g.cat ? colorHex(g.cat.color) : 'var(--border)'}></span>
           <strong>{g.cat?.name ?? 'No category'}</strong>
           <span class="muted small">{g.waypoints.length} waypoints · {g.trackCount} tracks</span>
@@ -110,7 +121,7 @@
           {/if}
         </span>
       </header>
-      {#if !collapsed[g.key]}
+      {#if isOpen(g.key)}
         <ul class="items">
           {#each g.waypoints as w (w.id)}
             <li>
