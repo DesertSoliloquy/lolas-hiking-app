@@ -93,7 +93,7 @@
   </div>
 
   {#if !data.waypoints.length && !data.categories.length}
-    <p class="muted">No waypoints yet. On the Map tab, tap <strong>Add waypoint</strong> and then tap the map, or import a file.</p>
+    <p class="muted">No waypoints yet. On the Map tab, tap <strong>＋ Waypoint</strong> and then tap the map, or import a file.</p>
   {/if}
 
   {#if groups.length > 1 && !search.trim()}

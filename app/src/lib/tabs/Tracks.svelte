@@ -10,6 +10,7 @@
   import { settings } from '../settings.svelte'
   import { fmtArea, fmtDistance, fmtDuration, fmtElevation } from '../geo/format'
   import TrailSearch from './TrailSearch.svelte'
+  import { isNative } from '../platform'
   import { openGroups, setGroups, toggleGroup } from '../ui/fold.svelte'
 
   let search = $state('')
@@ -104,7 +105,7 @@
   {/if}
 
   {#if !data.tracks.length}
-    <p class="muted">No tracks yet. Import a GPX, KML, KMZ or GeoJSON file, or record one with the GPS simulator (Settings).</p>
+    <p class="muted">No tracks yet. Import a GPX, KML, KMZ or GeoJSON file, or record one with {isNative ? 'Start track on the Map tab' : 'the phone app'}.</p>
   {/if}
 
   {#if groups.length > 1 && !search.trim()}

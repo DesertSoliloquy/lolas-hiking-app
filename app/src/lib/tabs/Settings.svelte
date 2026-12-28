@@ -139,5 +139,4 @@
     </button>
   </fieldset>
 
-  <p class="muted">More settings (orientation lock, keep screen on, coordinate formats) arrive with the phone apps.</p>
 </article>

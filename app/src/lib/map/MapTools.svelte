@@ -59,7 +59,7 @@
             message: 'The app will download map pictures, terrain and trails from the internet as you move the map. This uses mobile data when you are not on Wi-Fi. Nothing about you is sent.',
             confirmLabel: 'Go online',
           }
-        : { title: 'Go offline?', message: 'The app will stop using the internet. You will see your own waypoints and tracks on a plain background.', confirmLabel: 'Go offline' },
+        : { title: 'Go offline?', message: 'The app will stop using the internet. You will see your downloaded maps, waypoints and tracks. Where no map is downloaded, the background is plain.', confirmLabel: 'Go offline' },
     )
     if (ok !== true) return
     settings.online = goingOnline
@@ -213,8 +213,8 @@
     <button class="tool" class:on={gps.source === 'device'} onclick={toggleGps} data-testid="gps-toggle">◉ GPS {gps.source === 'device' ? 'on' : 'off'}</button>
     <button class="tool" class:on={settings.online} onclick={toggleOnline} data-testid="online-toggle">{settings.online ? '☁ Online' : '⨯ Offline'}</button>
   {/if}
+  <button class="tool" onclick={() => { gotoText = ''; askGoto = true }} data-testid="goto-open">✛ Go to</button>
   {#if compassAvailable}
-    <button class="tool" onclick={() => { gotoText = ''; askGoto = true }} data-testid="goto-open">✛ Go to</button>
     <button class="tool" class:on={compass.on} onclick={() => (compass.on ? stopCompass() : startCompass())} data-testid="compass-toggle">🧭 Compass</button>
   {/if}
   {#if ui.soloTrack}
