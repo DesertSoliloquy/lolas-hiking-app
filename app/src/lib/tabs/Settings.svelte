@@ -87,7 +87,7 @@
         {#each POLL_CHOICES as s}<option value={s}>{pollLabel(s)}</option>{/each}
       </select>
     </label>
-    <p class="muted small">Longer gaps save battery. "Off" stops location readings completely. Waypoint averaging always reads every 15 seconds while it runs.</p>
+    <p class="muted small">How often a point is added to a track being recorded. "Off" adds none. In the phone apps GPS itself stays on until you tap GPS on the map, so turn it off there to save battery. Waypoint averaging always reads every 15 seconds while it runs.</p>
   </fieldset>
 
   <fieldset>
