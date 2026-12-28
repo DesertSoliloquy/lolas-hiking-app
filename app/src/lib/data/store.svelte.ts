@@ -139,7 +139,7 @@ export async function deleteWaypoint(id: string, reload = true): Promise<void> {
   const w = await d.get('waypoints', id)
   if (!w) return
   const now = Date.now()
-  await d.put('waypoints', { ...w, name: '', notes: '', lat: 0, lon: 0, ele: null, deletedAt: now, updatedAt: now })
+  await d.put('waypoints', { ...w, name: '', notes: '', lat: 0, lon: 0, ele: null, accuracy: null, time: null, deletedAt: now, updatedAt: now })
   if (reload) await loadAll()
 }
 
@@ -215,7 +215,7 @@ export async function deleteTrack(id: string, reload = true): Promise<void> {
   if (!t) return
   const now = Date.now()
   const tx = d.transaction(['tracks', 'trackPoints'], 'readwrite')
-  await tx.objectStore('tracks').put({ ...t, name: '', startCaption: '', endCaption: '', deletedAt: now, updatedAt: now })
+  await tx.objectStore('tracks').put({ ...t, name: '', startCaption: '', endCaption: '', startedAt: null, endedAt: null, stats: trackStats([]), trailId: undefined, deletedAt: now, updatedAt: now })
   await tx.objectStore('trackPoints').delete(id)
   await tx.done
   pointCache.delete(id)
