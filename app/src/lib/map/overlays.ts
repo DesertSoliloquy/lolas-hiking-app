@@ -29,7 +29,7 @@ function src(map: MLMap, id: string): GeoJSONSource | undefined {
 
 /** Create all overlay sources and layers once, on top of everything else. */
 export function addOverlays(map: MLMap): void {
-  for (const id of ['lha-waypoints', 'lha-tracks', 'lha-measure', 'lha-accuracy', 'lha-position', 'lha-recording']) {
+  for (const id of ['lha-waypoints', 'lha-tracks', 'lha-measure', 'lha-accuracy', 'lha-position', 'lha-recording', 'lha-target']) {
     if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: EMPTY, tolerance: 0.5 })
   }
   if (map.getLayer(LAYER.tracks)) return
@@ -109,6 +109,19 @@ export function addOverlays(map: MLMap): void {
       'text-optional': true,
     },
     paint: { 'text-color': '#1f2a22', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+  })
+  // "Walk here": from your position to the chosen waypoint.
+  map.addLayer({
+    id: 'lha-target-casing',
+    type: 'line',
+    source: 'lha-target',
+    paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.85 },
+  })
+  map.addLayer({
+    id: 'lha-target',
+    type: 'line',
+    source: 'lha-target',
+    paint: { 'line-color': '#e8590c', 'line-width': 4, 'line-dasharray': [2, 1] },
   })
   map.addLayer({
     id: LAYER.accuracy,
@@ -228,6 +241,14 @@ export function setPosition(
       : EMPTY,
   )
   src(map, 'lha-accuracy')?.setData(pos && pos.accuracy ? circlePolygon(pos.lat, pos.lon, pos.accuracy) : EMPTY)
+}
+
+export function setTarget(map: MLMap, from: { lat: number; lon: number } | null, to: { lat: number; lon: number } | null): void {
+  src(map, 'lha-target')?.setData(
+    from && to
+      ? { type: 'Feature', geometry: { type: 'LineString', coordinates: [[from.lon, from.lat], [to.lon, to.lat]] }, properties: {} }
+      : EMPTY,
+  )
 }
 
 export function setRecording(map: MLMap, points: TrackPoint[]): void {

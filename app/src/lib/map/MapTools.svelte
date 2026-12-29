@@ -16,6 +16,7 @@
   import { bearing, compassPoint, distance, polygonArea } from '../geo/geo'
   import { fmtArea, fmtDistance, fmtDistanceBoth, fmtDuration, fmtElevation, fmtPosition, fmtSpeedBoth, parsePosition } from '../geo/format'
   import { BASE_MAPS } from '../offline/layers'
+  import { stopWalk, turnWords, walk } from '../gps/walk.svelte'
   import { endRoute, route, startRoute } from '../route/route.svelte'
   import { follow, OFF_ROUTE_M, stopFollowing, update as updateFollow } from '../route/follow.svelte'
 
@@ -192,6 +193,16 @@
   const decl = $derived(compass.on && here ? declination(here[1], here[0]) : null)
   const fmtDecl = (d: number) => `${Math.abs(d).toFixed(1)}° ${d >= 0 ? 'E' : 'W'}`
   const speed = $derived(recorder.points.length ? currentSpeed() : null)
+
+  // "Walk here": distance and direction to the chosen waypoint.
+  const walkTo = $derived(data.waypoints.find((w) => w.id === walk.id) ?? null)
+  const walkLeg = $derived(
+    walkTo && gps.fix
+      ? { d: distance(gps.fix.lat, gps.fix.lon, walkTo.lat, walkTo.lon), brg: bearing(gps.fix.lat, gps.fix.lon, walkTo.lat, walkTo.lon) }
+      : null,
+  )
+  // Closer than the GPS can tell apart (and never less than 10 m) counts as there.
+  const arrived = $derived(walkLeg != null && walkLeg.d <= Math.max(10, gps.fix?.accuracy ?? 0))
 </script>
 
 <div class="tools" class:recording={recorder.active}>
@@ -260,14 +271,30 @@
         {#if needsCalibration()}
           <div class="warn small" data-testid="compass-calibrate">Compass is unsure: move the phone in a figure 8 a few times.</div>
         {/if}
-        <div class="small hint" data-testid="compass-hint">
+        {#if !(compass.turnMap && walkTo)}<div class="small hint" data-testid="compass-hint">
           {#if !compass.turnMap}
             Tap <strong>Compass</strong> again to turn the map with you.
           {:else}
             The map turns with you: the way you face is up. {gps.fix ? '' : 'Turn GPS on to see where you are. '}Tap <strong>Compass</strong> again for north up.
           {/if}
-        </div>
+        </div>{/if}
       {/if}
+    </div>
+  {/if}
+  {#if walkTo}
+    <div class="panel walk" data-testid="walk-panel">
+      <div>To <strong>{walkTo.name || 'waypoint'}</strong></div>
+      {#if !walkLeg}
+        <div class="small muted">{gps.source === 'none' ? 'Turn on GPS to see the line and distance.' : 'Waiting for a GPS reading…'}</div>
+      {:else}
+        <div class="heading"><strong data-testid="walk-distance">{fmtDistance(walkLeg.d, settings.units)}</strong> <span class="small muted">bearing {Math.round(walkLeg.brg)}° {compassPoint(walkLeg.brg)}</span></div>
+        {#if arrived}
+          <div class="turn" data-testid="walk-turn">You are there, as near as GPS can tell.</div>
+        {:else if trueH != null}
+          <div class="turn" data-testid="walk-turn">{turnWords(trueH, walkLeg.brg)}</div>
+        {/if}
+      {/if}
+      <button class="btn small" onclick={stopWalk} data-testid="walk-stop">Stop</button>
     </div>
   {/if}
   {#if follow.trackId}
@@ -471,6 +498,8 @@
   .panel progress { width: 100%; }
   .heading strong { font-size: 1.25rem; }
   .hint { max-width: 17rem; }
+  .walk { border-color: #e8590c; }
+  .turn { font-weight: 700; }
   .panel.off { border-color: #c62828; box-shadow: 0 0 0 2px #c62828; }
   .warn { color: #c62828; font-weight: 700; }
   .small { font-size: 0.85rem; }

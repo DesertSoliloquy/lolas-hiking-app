@@ -17,7 +17,7 @@
   import { addStop, route } from '../route/route.svelte'
   import { canUseInternet, saveSettings, settings } from '../settings.svelte'
   import { addTerrain, setContoursVisible, setContourUnits, setHillshadeVisible } from './terrain'
-  import { addOverlays, LAYER, setMeasure, setPosition, setRecording, setTracks, setWaypoints } from './overlays'
+  import { addOverlays, LAYER, setMeasure, setPosition, setRecording, setTarget, setTracks, setWaypoints } from './overlays'
   import MapTools from './MapTools.svelte'
   import { filterTrails, setDeviceTrails, showTrailsLayer, TRAIL_LAYER } from './trailsLayer'
   import { kept, loadKept } from '../trails/keep.svelte'
@@ -27,6 +27,7 @@
   import { openNewWaypoint, openTrack, openWaypoint } from '../ui/editors.svelte'
   import { gps, recorder } from '../gps/gps.svelte'
   import { compass, trueHeading } from '../gps/compass.svelte'
+  import { walk } from '../gps/walk.svelte'
   import { simplifyToLimit } from '../geo/geo'
   import { terrainElevation } from '../geo/elevation'
   import type { Track } from '../data/types'
@@ -436,6 +437,14 @@
     setMeasure(map, a, b)
   })
 
+  // "Walk here": the line from you to the chosen waypoint.
+  $effect(() => {
+    const to = data.waypoints.find((w) => w.id === walk.id) ?? null
+    const from = gps.fix
+    void styleGen
+    if (map && ready) setTarget(map, from, to)
+  })
+
   // Tracks are drawn from simplified copies: every point is kept in storage,
   // but at most 5,000 per track are drawn, so huge files stay smooth.
   const drawCache = new Map<string, { key: number; pts: { lat: number; lon: number }[] }>()
@@ -588,7 +597,12 @@
     if (f.bbox) {
       const [w, s, e, n] = f.bbox
       if (w === e && s === n) map.flyTo({ center: [w, s], zoom: 15 })
-      else map.fitBounds([[w, s], [e, n]], { padding: 50, maxZoom: 16, duration: 800 })
+      else {
+        // Keep the ends clear of the buttons at the top and the boxes at the bottom.
+        const tall = map.getContainer().clientHeight
+        const padding = walk.id ? { top: Math.min(180, tall * 0.25), bottom: Math.min(260, tall * 0.35), left: 50, right: 60 } : 50
+        map.fitBounds([[w, s], [e, n]], { padding, maxZoom: 16, duration: 800 })
+      }
     } else if (f.center) map.flyTo({ center: f.center, zoom: f.zoom ?? 15 })
   })
 

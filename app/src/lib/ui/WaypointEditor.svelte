@@ -6,6 +6,11 @@
   import { flyToPoint, toast, ui } from './state.svelte'
   import { data, deleteWaypoint, saveWaypoint } from '../data/store.svelte'
   import { settings } from '../settings.svelte'
+  import { startWalk } from '../gps/walk.svelte'
+  import { gps } from '../gps/gps.svelte'
+  import { compass } from '../gps/compass.svelte'
+  import { isNative, TEST_MODE } from '../platform'
+  import { flyToBBox } from './state.svelte'
   import { fmtDateTime, fmtElevation } from '../geo/format'
   import { terrainElevation } from '../geo/elevation'
 
@@ -92,6 +97,22 @@
     toast('Now tap a second waypoint.')
   }
 
+  // The website has no GPS (it never asks for your location), so it offers this only with the simulator.
+  const canWalk = $derived(isNative || TEST_MODE || gps.source !== 'none')
+
+  function walkHere() {
+    if (!w) return
+    startWalk(w.id)
+    const f = gps.fix
+    ui.tab = 'map'
+    // With the map turning, it stays centred on you. Otherwise show both ends of the line.
+    if (!compass.turnMap) {
+      if (f) flyToBBox([Math.min(f.lon, w.lon), Math.min(f.lat, w.lat), Math.max(f.lon, w.lon), Math.max(f.lat, w.lat)])
+      else flyToPoint(w.lon, w.lat)
+    }
+    close()
+  }
+
   function exportOne() {
     if (!w) return
     const snap = $state.snapshot(w)
@@ -131,6 +152,7 @@
     {#if infoLine}<p class="muted small">{infoLine}</p>{/if}
     {#if !editors.waypointIsNew}
       <div class="row wrap">
+        {#if canWalk}<button class="btn primary" onclick={walkHere} data-testid="walk-here">🚶 Walk here</button>{/if}
         <button class="btn" onclick={() => { flyToPoint(w.lon, w.lat); close() }}>Show on map</button>
         <button class="btn" onclick={measureFrom}>Measure from here</button>
         <button class="btn" onclick={exportOne}>Export</button>
