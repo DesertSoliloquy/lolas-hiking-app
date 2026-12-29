@@ -338,6 +338,11 @@ export async function getTrackRow(id: string): Promise<Track | undefined> {
 }
 
 /** Store points that came from the server, without marking the track as changed here. */
+/** Which tracks have their points on this device. */
+export async function trackIdsWithPoints(): Promise<Set<string>> {
+  return new Set((await (await db()).getAllKeys('trackPoints')) as string[])
+}
+
 export async function putRemotePoints(trackId: string, points: TrackPoint[], pointsAt: number): Promise<void> {
   const d = await db()
   const tx = d.transaction(['tracks', 'trackPoints'], 'readwrite')

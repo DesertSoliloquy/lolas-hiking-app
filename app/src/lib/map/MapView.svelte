@@ -447,7 +447,10 @@
 
   // Tracks are drawn from simplified copies: every point is kept in storage,
   // but at most 5,000 per track are drawn, so huge files stay smooth.
-  const drawCache = new Map<string, { key: number; pts: { lat: number; lon: number }[] }>()
+  // A copy is remade whenever the stored points are read afresh (they arrive after the track
+  // itself when syncing), which gives a new array.
+  const drawCache = new Map<string, { raw: unknown; pts: { lat: number; lon: number }[] }>()
+  let drawRun = 0
   $effect(() => {
     const tracks = data.tracks
     const solo = ui.soloTrack
@@ -456,15 +459,19 @@
     if (!map || !ready) return
     const m = map
     const shown = solo ? tracks.filter((t) => t.id === solo) : tracks
+    const run = ++drawRun
     Promise.all(
       shown.map(async (t: Track) => {
+        const raw = await getTrackPoints(t.id)
         const c = drawCache.get(t.id)
-        if (c && c.key === t.stats.pointCount + t.updatedAt) return { track: t, points: c.pts }
-        const pts = simplifyToLimit(await getTrackPoints(t.id), 5000)
-        drawCache.set(t.id, { key: t.stats.pointCount + t.updatedAt, pts })
+        if (c && c.raw === raw) return { track: t, points: c.pts }
+        const pts = simplifyToLimit(raw, 5000)
+        drawCache.set(t.id, { raw, pts })
         return { track: t, points: pts }
       }),
-    ).then((list) => setTracks(m, list))
+    ).then((list) => {
+      if (run === drawRun) setTracks(m, list) // not if a newer redraw has started meanwhile
+    })
   })
 
   // ----- "Go to my location": centre on the GPS position, then keep following it until

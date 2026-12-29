@@ -3,7 +3,7 @@
 // sign up, sign in, sync now, sign out, or delete account. Never on its own.
 
 import { settings } from '../settings.svelte'
-import { applyRemote, changedSince, data, getTrackPoints, getTrackRow, putRemotePoints, type SyncKind } from '../data/store.svelte'
+import { applyRemote, changedSince, data, getTrackPoints, getTrackRow, putRemotePoints, trackIdsWithPoints, type SyncKind } from '../data/store.svelte'
 import type { TrackPoint } from '../data/types'
 
 const KEY = 'lha.sync.v1'
@@ -17,6 +17,8 @@ interface Saved {
   sentUpTo: number
   /** For each track, the pointsAt value whose points the server has. */
   pointsSent: Record<string, number>
+  /** Tracks whose points are still to be fetched (with their pointsAt): kept until they arrive. */
+  wanted?: Record<string, number>
   lastSync: number | null
   server: string
 }
@@ -137,6 +139,7 @@ export function resetSyncPosition(): void {
   account.saved.since = 0
   account.saved.sentUpTo = 0
   account.saved.pointsSent = {}
+  account.saved.wanted = {}
   persist()
 }
 
@@ -184,7 +187,6 @@ export async function syncNow(): Promise<SyncResult> {
     const local = await changedSince(s.sentUpTo)
     // Only times from this device move this mark, so another device's clock can't hide a change.
     let newest = s.sentUpTo
-    const pointsToGet = new Map<string, number>()
     let i = 0
     let more = true
     while (i < local.length || more) {
@@ -203,7 +205,10 @@ export async function syncNow(): Promise<SyncResult> {
       for (const { row } of batch) newest = Math.max(newest, row.updatedAt)
       result.sent += batch.length
       result.received += await applyRemote(r.changes)
-      for (const p of r.points) pointsToGet.set(p.id, Math.max(pointsToGet.get(p.id) ?? 0, p.updatedAt))
+      // Note what is still to be fetched before moving the sync mark on, so that a download
+      // that fails or is cut off is tried again next time.
+      const wanted = (account.saved!.wanted ??= {})
+      for (const p of r.points) wanted[p.id] = Math.max(wanted[p.id] ?? 0, p.updatedAt)
       account.saved!.since = r.seq
       more = r.more
       persist()
@@ -231,10 +236,19 @@ export async function syncNow(): Promise<SyncResult> {
       }
     }
 
-    // 3. Fetch the points of tracks whose points changed elsewhere.
-    for (const [id, at] of pointsToGet) {
+    // 3. Fetch the points of tracks whose points changed elsewhere, and of any track that
+    // has none here although it should (lost by an earlier, interrupted sync).
+    const wanted = (account.saved!.wanted ??= {})
+    const have = await trackIdsWithPoints()
+    for (const t of data.tracks) if (t.stats.pointCount > 0 && !have.has(t.id)) wanted[t.id] ??= t.pointsAt ?? t.createdAt
+    persist()
+    for (const [id, at] of Object.entries(wanted)) {
       const t = await getTrackRow(id)
-      if (!t || t.deletedAt != null || (t.pointsAt ?? 0) >= at) continue
+      if (!t || t.deletedAt != null || (have.has(id) && (t.pointsAt ?? 0) >= at)) {
+        delete wanted[id]
+        persist()
+        continue
+      }
       account.busy = `Downloading "${t.name}"…`
       await paint()
       try {
@@ -242,10 +256,12 @@ export async function syncNow(): Promise<SyncResult> {
           headers: { Authorization: `Bearer ${account.saved!.token}` },
           signal: AbortSignal.timeout(300_000),
         })
+        if (res.status === 404) continue // the other device has not sent them yet
         if (!res.ok) throw new Error(`The server answered ${res.status}.`)
         const pts = JSON.parse(await gunzip(await res.arrayBuffer())) as TrackPoint[]
         await putRemotePoints(id, pts, at)
         sent[id] = at
+        delete wanted[id]
         result.tracksDown++
         persist()
       } catch (e) {
