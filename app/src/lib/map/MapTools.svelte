@@ -257,7 +257,37 @@
 {/if}
 
 <div class="panels">
-  {#if compass.on}
+  {#if walkTo}
+    <!-- "Walk here", with the compass readings in the same box when the compass is on. -->
+    <div class="panel walk" data-testid="walk-panel">
+      <div class="walk-top">
+        <span>To <strong>{walkTo.name || 'waypoint'}</strong></span>
+        <button class="btn small primary" onclick={stopWalk} data-testid="walk-stop">Stop</button>
+      </div>
+      {#if !walkLeg}
+        <div class="small muted">{gps.source === 'none' ? 'Turn on GPS to see the line and distance.' : 'Waiting for a GPS reading…'}</div>
+      {:else}
+        <div class="heading">
+          <strong data-testid="walk-distance">{fmtDistance(walkLeg.d, settings.units)}</strong>
+          {#if compass.on && trueH != null}
+            <span class="turn" data-testid="walk-turn">{arrived ? 'You are there' : turnWords(trueH, walkLeg.brg)}</span>
+          {/if}
+        </div>
+      {/if}
+      {#if compass.on}
+        {#if compass.error}
+          <div class="small">{compass.error}</div>
+        {:else if trueH == null}
+          <div class="small muted">Waiting for the compass…</div>
+        {:else}
+          <div class="small muted" data-testid="walk-compass">
+            Facing <strong data-testid="compass-true">{Math.round(trueH)}° {compassPoint(trueH)}</strong>{#if walkLeg}{' · '}waypoint {Math.round(walkLeg.brg)}° {compassPoint(walkLeg.brg)}{/if}
+          </div>
+          {@render magnetic()}
+        {/if}
+      {/if}
+    </div>
+  {:else if compass.on}
     <div class="panel" data-testid="compass-panel">
       {#if compass.error}
         <div class="small">{compass.error}</div>
@@ -265,36 +295,13 @@
         <div class="small muted">Waiting for the compass…</div>
       {:else}
         <div class="heading"><strong data-testid="compass-true">{Math.round(trueH)}° {compassPoint(trueH)}</strong> <span class="small muted">true north</span></div>
-        {#if magH != null && decl != null}
-          <div class="small muted" data-testid="compass-magnetic">Magnetic {Math.round(magH)}° · declination {fmtDecl(decl)}</div>
-        {/if}
-        {#if needsCalibration()}
-          <div class="warn small" data-testid="compass-calibrate">Compass is unsure: move the phone in a figure 8 a few times.</div>
-        {/if}
-        {#if !(compass.turnMap && walkTo)}<div class="small hint" data-testid="compass-hint">
-          {#if !compass.turnMap}
-            Tap <strong>Compass</strong> again to turn the map with you.
-          {:else}
-            The map turns with you: the way you face is up. {gps.fix ? '' : 'Turn GPS on to see where you are. '}Tap <strong>Compass</strong> again for north up.
-          {/if}
-        </div>{/if}
-      {/if}
-    </div>
-  {/if}
-  {#if walkTo}
-    <div class="panel walk" data-testid="walk-panel">
-      <div>To <strong>{walkTo.name || 'waypoint'}</strong></div>
-      {#if !walkLeg}
-        <div class="small muted">{gps.source === 'none' ? 'Turn on GPS to see the line and distance.' : 'Waiting for a GPS reading…'}</div>
-      {:else}
-        <div class="heading"><strong data-testid="walk-distance">{fmtDistance(walkLeg.d, settings.units)}</strong> <span class="small muted">bearing {Math.round(walkLeg.brg)}° {compassPoint(walkLeg.brg)}</span></div>
-        {#if arrived}
-          <div class="turn" data-testid="walk-turn">You are there, as near as GPS can tell.</div>
-        {:else if trueH != null}
-          <div class="turn" data-testid="walk-turn">{turnWords(trueH, walkLeg.brg)}</div>
+        {@render magnetic()}
+        {#if !compass.turnMap}
+          <div class="small" data-testid="compass-hint">Tap <strong>Compass</strong> again to turn the map.</div>
+        {:else if !gps.fix}
+          <div class="small" data-testid="compass-hint">Turn GPS on to see where you are.</div>
         {/if}
       {/if}
-      <button class="btn small" onclick={stopWalk} data-testid="walk-stop">Stop</button>
     </div>
   {/if}
   {#if follow.trackId}
@@ -306,14 +313,14 @@
         {#if follow.offM > OFF_ROUTE_M}<div class="warn" data-testid="off-route">Off route by {fmtDistanceBoth(follow.offM)}</div>{/if}
         <div class="small">Done {fmtDistanceBoth(follow.doneM)} · left {fmtDistanceBoth(follow.leftM)} of {fmtDistanceBoth(follow.totalM)}</div>
       {/if}
-      <button class="btn small" onclick={stopFollowing}>Stop following</button>
+      <button class="btn small primary" onclick={stopFollowing}>Stop following</button>
     </div>
   {/if}
   {#if measured}
     <div class="panel" data-testid="measure-result">
       <strong>{measured.a.name}</strong> to <strong>{measured.b.name}</strong><br />
       {fmtDistanceBoth(measured.d)} · bearing {Math.round(measured.brg)}° {compassPoint(measured.brg)}
-      <button class="btn small" onclick={() => (ui.measure = [])}>Clear</button>
+      <button class="btn small primary" onclick={() => (ui.measure = [])}>Clear</button>
     </div>
   {/if}
   {#if averaging.active}
@@ -331,11 +338,11 @@
       <div><span>Heading</span><strong>{heading == null || heading === 0 && recorder.points.length < 2 ? '—' : `${Math.round(heading)}° ${compassPoint(heading)}`}</strong></div>
     </div>
   {/if}
-  {#if gps.source === 'device'}
+  {#if gps.source === 'device' && (settings.showGpsBox || gps.deviceStatus)}
     <div class="panel small muted" data-testid="device-gps">
       {#if gps.deviceStatus}
         {gps.deviceStatus}
-        {#if gps.deviceStatus.includes('permission')}<button class="btn small" onclick={openLocationSettings}>Open settings</button>{/if}
+        {#if gps.deviceStatus.includes('permission')}<button class="btn small primary" onclick={openLocationSettings}>Open settings</button>{/if}
       {:else}
         Phone GPS{#if gps.fix} · ±{fmtDistance(gps.fix.accuracy, settings.units)}{/if} · {settings.pollSeconds ? `track point every ${settings.pollSeconds} s` : 'track points off'}
       {/if}
@@ -343,7 +350,7 @@
       {#if gps.fix}{@render coords(gps.fix)}{/if}
     </div>
   {/if}
-  {#if gps.source === 'simulator'}
+  {#if gps.source === 'simulator' && settings.showGpsBox}
     <div class="panel small muted">
       Simulated GPS · {settings.pollSeconds ? `reading every ${settings.pollSeconds} s` : 'readings off'}
       {#if gps.fix}· ±{fmtDistance(gps.fix.accuracy, settings.units)}{/if}
@@ -368,6 +375,15 @@
     </div>
   </div>
 {/if}
+
+{#snippet magnetic()}
+  {#if magH != null && decl != null}
+    <div class="small muted" data-testid="compass-magnetic">Magnetic {Math.round(magH)}° · declination {fmtDecl(decl)}</div>
+  {/if}
+  {#if needsCalibration()}
+    <div class="warn small" data-testid="compass-calibrate">Compass is unsure: move the phone in a figure 8 a few times.</div>
+  {/if}
+{/snippet}
 
 {#snippet coords(f: { lat: number; lon: number; ele: number | null })}
   <button class="coords" onclick={() => copyPosition(f)} title="Copy" data-testid="gps-coords">
@@ -497,9 +513,9 @@
   }
   .panel progress { width: 100%; }
   .heading strong { font-size: 1.25rem; }
-  .hint { max-width: 17rem; }
   .walk { border-color: #e8590c; }
-  .turn { font-weight: 700; }
+  .walk-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .turn { font-weight: 700; margin-left: 8px; }
   .panel.off { border-color: #c62828; box-shadow: 0 0 0 2px #c62828; }
   .warn { color: #c62828; font-weight: 700; }
   .small { font-size: 0.85rem; }

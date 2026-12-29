@@ -76,6 +76,7 @@
     <label><input type="checkbox" bind:checked={settings.showHillshade} onchange={saveSettings} /> Hillshading</label>
     <label><input type="checkbox" bind:checked={settings.showTrails} onchange={saveSettings} data-testid="trails-setting" /> US trails (fetched from the internet while shown; search them in Tracks)</label>
     <label><input type="checkbox" bind:checked={settings.showLand} onchange={saveSettings} data-testid="land-setting" /> Public land: who manages it, and wilderness (USGS; tap the map for details)</label>
+    <label><input type="checkbox" bind:checked={settings.showGpsBox} onchange={saveSettings} data-testid="gps-box-setting" /> GPS box (accuracy and your coordinates)</label>
     <label><input type="checkbox" checked={!settings.offlineHintHidden} onchange={(e) => { settings.offlineHintHidden = !e.currentTarget.checked; saveSettings() }} data-testid="offline-hint-setting" /> When offline, say so where no map is downloaded</label>
   </fieldset>
 

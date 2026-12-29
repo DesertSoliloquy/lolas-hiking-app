@@ -36,6 +36,8 @@ export interface Settings {
   toolsHidden: boolean
   /** The offline "no map downloaded here" note was closed. */
   offlineHintHidden: boolean
+  /** The box on the map with GPS accuracy and coordinates. */
+  showGpsBox: boolean
   /** How positions are written: decimal degrees, degrees and minutes, degrees minutes seconds, or UTM. */
   coordFormat: CoordFormat
 }
@@ -58,6 +60,7 @@ const defaults: Settings = {
   baseMap: 'ofm',
   toolsHidden: false,
   offlineHintHidden: false,
+  showGpsBox: true,
   coordFormat: 'dd',
 }
 
