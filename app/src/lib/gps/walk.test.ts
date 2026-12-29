@@ -7,6 +7,6 @@ describe('turnWords', () => {
     expect(turnWords(350, 30)).toBe('Turn right 40°')
     expect(turnWords(30, 350)).toBe('Turn left 40°')
     expect(turnWords(0, 270)).toBe('Turn left 90°')
-    expect(turnWords(10, 190)).toBe('Behind you: turn around')
+    expect(turnWords(10, 190)).toBe('Turn around')
   })
 })

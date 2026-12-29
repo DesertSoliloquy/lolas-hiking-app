@@ -17,6 +17,8 @@ export const compass = $state({
   raw: null as number | null,
   /** 0 unreliable, 1 low, 2 medium, 3 high, -1 unknown (Android only). */
   accuracy: -1,
+  /** The sensor says it needs calibrating. Stays set for a while, so the warning does not flicker. */
+  unsure: false,
   error: '',
 })
 
@@ -44,6 +46,28 @@ export function magneticHeading(lat: number | null, lon: number | null): number 
 
 export function norm(d: number): number {
   return ((d % 360) + 360) % 360
+}
+
+/**
+ * A hand-held compass jumps about, above all on Android. Move only part of the way to each new
+ * reading (the short way round), but follow a real turn (30 degrees or more) at once.
+ */
+export function smoothHeading(before: number | null, reading: number): number {
+  if (before == null) return norm(reading)
+  const diff = ((((reading - before) % 360) + 540) % 360) - 180
+  return norm(before + (Math.abs(diff) >= 30 ? diff : diff * 0.2))
+}
+
+let calmTimer: ReturnType<typeof setTimeout> | undefined
+function takeAccuracy(accuracy: number): void {
+  compass.accuracy = accuracy
+  if (accuracy >= 0 && accuracy < 2) { // below MEDIUM: more than 10 degrees of error
+    clearTimeout(calmTimer)
+    calmTimer = undefined
+    compass.unsure = true
+  } else if (compass.unsure && !calmTimer) {
+    calmTimer = setTimeout(() => { compass.unsure = false; calmTimer = undefined }, 8000)
+  }
 }
 
 /**
@@ -79,10 +103,10 @@ export async function startCompass(): Promise<void> {
   if (!isNative) return // browser tests feed readings through window.__lhaHeading
   try {
     handles.push(await CapgoCompass.addListener('headingChange', (e) => {
-      compass.raw = platform === 'ios' ? screenHeading(e.value, screenTurn()) : norm(e.value)
+      compass.raw = smoothHeading(compass.raw, platform === 'ios' ? screenHeading(e.value, screenTurn()) : e.value)
     }))
     if (platform === 'android') {
-      handles.push(await CapgoCompass.addListener('accuracyChange', (e) => { compass.accuracy = e.accuracy }))
+      handles.push(await CapgoCompass.addListener('accuracyChange', (e) => takeAccuracy(e.accuracy)))
       await CapgoCompass.watchAccuracy()
     }
     await CapgoCompass.startListening({ minInterval: 200, minHeadingChange: 1 })
@@ -100,6 +124,9 @@ export async function stopCompass(): Promise<void> {
   compass.on = false
   compass.raw = null
   compass.accuracy = -1
+  compass.unsure = false
+  clearTimeout(calmTimer)
+  calmTimer = undefined
   clearTimeout(noReading)
   if (!isNative) return
   try {
@@ -108,10 +135,6 @@ export async function stopCompass(): Promise<void> {
   } catch { /* already stopped */ }
   for (const h of handles) await h.remove()
   handles = []
-}
-
-export function needsCalibration(): boolean {
-  return compass.accuracy >= 0 && compass.accuracy < 2 // below MEDIUM: more than 10 degrees of error
 }
 
 // Save battery: stop the sensor while the app is in the background, start it again on return.
@@ -126,6 +149,6 @@ if (typeof document !== 'undefined') {
 if (TEST_MODE && typeof window !== 'undefined') {
   ;(window as unknown as { __lhaHeading: (d: number | null, acc?: number) => void }).__lhaHeading = (d, acc = 3) => {
     compass.raw = d == null ? null : norm(d)
-    compass.accuracy = acc
+    takeAccuracy(acc)
   }
 }

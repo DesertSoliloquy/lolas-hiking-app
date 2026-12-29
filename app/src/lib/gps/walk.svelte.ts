@@ -21,6 +21,6 @@ export function turnWords(heading: number, bearing: number): string {
   const turn = ((((bearing - heading) % 360) + 540) % 360) - 180 // -180 to 180, right is positive
   const d = Math.round(Math.abs(turn) / 5) * 5
   if (d <= 10) return 'Straight ahead'
-  if (d >= 165) return 'Behind you: turn around'
+  if (d >= 165) return 'Turn around'
   return `Turn ${turn > 0 ? 'right' : 'left'} ${d}°`
 }

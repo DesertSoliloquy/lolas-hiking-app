@@ -12,7 +12,7 @@
     recorder, startAveraging, startRecording, stopRecording, travelHeading, abandonRecording,
     startDeviceGps, stopDeviceGps, openLocationSettings,
   } from '../gps/gps.svelte'
-  import { compass, compassAvailable, cycleCompass, declination, magneticHeading, needsCalibration, trueHeading } from '../gps/compass.svelte'
+  import { compass, compassAvailable, cycleCompass, declination, magneticHeading, trueHeading } from '../gps/compass.svelte'
   import { bearing, compassPoint, distance, polygonArea } from '../geo/geo'
   import { fmtArea, fmtDistance, fmtDistanceBoth, fmtDuration, fmtElevation, fmtPosition, fmtSpeedBoth, parsePosition } from '../geo/format'
   import { BASE_MAPS } from '../offline/layers'
@@ -259,7 +259,7 @@
 <div class="panels">
   {#if walkTo}
     <!-- "Walk here", with the compass readings in the same box when the compass is on. -->
-    <div class="panel walk" data-testid="walk-panel">
+    <div class="panel walk nav" data-testid="walk-panel">
       <div class="walk-top">
         <span>To <strong>{walkTo.name || 'waypoint'}</strong></span>
         <button class="btn small primary" onclick={stopWalk} data-testid="walk-stop">Stop</button>
@@ -288,7 +288,7 @@
       {/if}
     </div>
   {:else if compass.on}
-    <div class="panel" data-testid="compass-panel">
+    <div class="panel nav" data-testid="compass-panel">
       {#if compass.error}
         <div class="small">{compass.error}</div>
       {:else if trueH == null}
@@ -380,7 +380,7 @@
   {#if magH != null && decl != null}
     <div class="small muted" data-testid="compass-magnetic">Magnetic {Math.round(magH)}° · declination {fmtDecl(decl)}</div>
   {/if}
-  {#if needsCalibration()}
+  {#if compass.unsure}
     <div class="warn small" data-testid="compass-calibrate">Compass is unsure: move the phone in a figure 8 a few times.</div>
   {/if}
 {/snippet}
@@ -513,6 +513,8 @@
   }
   .panel progress { width: 100%; }
   .heading strong { font-size: 1.25rem; }
+  /* One width, so the box does not jump about as the numbers in it change. */
+  .nav { width: 18rem; }
   .walk { border-color: #e8590c; }
   .walk-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
   .turn { font-weight: 700; margin-left: 8px; }

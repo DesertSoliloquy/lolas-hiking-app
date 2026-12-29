@@ -536,17 +536,22 @@
     window.addEventListener('touchend', up)
     window.addEventListener('touchcancel', up)
     window.addEventListener('mouseup', up)
-    let frame = requestAnimationFrame(function turn() {
-      frame = requestAnimationFrame(turn)
-      if (touching || m.isMoving()) return
+    // Every turn redraws the whole map, which is hard work for a slow phone. So: leave it alone
+    // until the heading is well off, turn in a few steps (never more than ten a second), and not at
+    // all while another tab or another app is showing.
+    let turning = false
+    const timer = setInterval(() => {
+      if (touching || !visible || document.hidden || m.isMoving()) return
       const c = m.getCenter()
       const h = trueHeading(gps.fix?.lat ?? c.lat, gps.fix?.lon ?? c.lng)
       if (h == null) return
       const diff = ((((h - m.getBearing()) % 360) + 540) % 360) - 180 // the short way round
-      if (Math.abs(diff) > 0.5) m.setBearing(m.getBearing() + diff * 0.2, { lhaTurn: true })
-    })
+      if (Math.abs(diff) > 5) turning = true
+      else if (Math.abs(diff) < 1.5) turning = false
+      if (turning) m.setBearing(m.getBearing() + diff * 0.5, { lhaTurn: true })
+    }, 100)
     return () => {
-      cancelAnimationFrame(frame)
+      clearInterval(timer)
       box.removeEventListener('touchstart', down)
       box.removeEventListener('mousedown', down)
       window.removeEventListener('touchend', up)
@@ -565,9 +570,14 @@
     })
   })
 
+  // The wedge on your dot, in steps of 5 degrees: the map is only redrawn when it really moves.
+  const arrowHeading = $derived.by(() => {
+    const h = compass.on && gps.fix ? trueHeading(gps.fix.lat, gps.fix.lon) : null
+    return h == null ? null : (Math.round(h / 5) * 5) % 360
+  })
   $effect(() => {
     const f = gps.fix
-    const h = compass.on && f ? trueHeading(f.lat, f.lon) : null
+    const h = arrowHeading
     void styleGen
     if (map && ready) setPosition(map, f, h)
   })
