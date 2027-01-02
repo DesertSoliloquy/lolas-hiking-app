@@ -673,9 +673,11 @@
     })
   })
 
-  // When the map tab comes back into view, make sure it fills the space.
+  // When the map tab comes back into view, draw it again. Do NOT call resize() here: it rebuilds the
+  // whole drawing surface, which flickers on weaker phones when tabs are tapped quickly. The hidden
+  // map keeps its size, and real size changes are picked up by the ResizeObserver above.
   $effect(() => {
-    if (visible && map) requestAnimationFrame(() => map?.resize())
+    if (visible && map) map.triggerRepaint()
   })
 </script>
 
